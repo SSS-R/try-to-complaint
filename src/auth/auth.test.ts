@@ -1,0 +1,211 @@
+import { and, eq, sql } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { utf8 } from "@/crypto/bytes";
+import { stepAt, totp } from "@/crypto/totp";
+import type { Db } from "@/db";
+import { complaints, keys, recoveryCodes, replies, sessions, statusEvents, throttle, users } from "@/db/schema";
+import { SAMPLE_PASSWORD, SAMPLE_TOTP } from "@/db/seed";
+import { changeStatus, setDisabled } from "@/domain/admin";
+import { getPost, listPosts, setMeToo } from "@/domain/complaints";
+import { freshDb, reader } from "@/domain/test-db";
+import { forgetKeys, keyring } from "@/kms/keys";
+import { ME } from "@/mock/data";
+import * as a from "./accounts";
+import { authorKey, wroteIt } from "./author";
+import { countOthers, endSession, readSession, startSession, IDLE, LONGEST } from "./sessions";
+
+let db: Db;
+let make: () => Promise<Db>;
+beforeAll(async () => { make = await freshDb(); }, 60_000);
+beforeEach(async () => { db = await make(); }, 60_000);
+
+const NEW = { username: "Rahim_01", email: "rahim@g.bracu.ac.bd", phone: "01712345678", department: "EEE", password: "correct horse", iterations: 10 };
+const make1 = async () => { const r = await a.createAccount(NEW); if ("taken" in r) throw new Error("taken"); return r; };
+const code = (secret: Uint8Array, at = Date.now()) => totp(secret, stepAt(at));
+const user = async (id: number) => (await a.getUser(id))!;
+
+describe("accounts", () => {
+  test("nothing about a person is readable in the table", async () => {
+    const { id } = await make1();
+    const [row] = await db.select().from(users).where(eq(users.id, id));
+    expect(JSON.stringify(row)).not.toMatch(/rahim|01712345678|EEE|correct/i);
+    expect(await user(id)).toMatchObject({ username: "Rahim_01", email: NEW.email, phone: NEW.phone, department: "EEE", role: "student" });
+  });
+
+  test("usernames and emails are unique whatever the capitals", async () => {
+    await make1();
+    expect(await a.createAccount({ ...NEW, username: "RAHIM_01", email: "x@g.bracu.ac.bd" })).toEqual({ taken: "username" });
+    expect(await a.createAccount({ ...NEW, username: "other", email: "RAHIM@g.bracu.ac.bd" })).toEqual({ taken: "email" });
+  });
+
+  test("the password must match, and two people with one password store different hashes", async () => {
+    const { id } = await make1();
+    expect((await a.checkPassword("rahim_01", NEW.password))!.user.id).toBe(id);
+    expect(await a.checkPassword("rahim_01", "Correct horse")).toBeNull();
+    expect(await a.checkPassword("nobody", NEW.password)).toBeNull();
+    const stored = (await db.select().from(users)).map((u) => u.password);
+    expect(new Set(stored).size).toBe(stored.length);
+  });
+
+  test("changing the password keeps the person's own posts theirs and ends other sessions", async () => {
+    const { user: u, author } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
+    const here = (await readSession(await startSession(u.id, "full", author)))!, there = await startSession(u.id, "full", author);
+    expect(await countOthers(u.id, here.id)).toBe(1);
+    expect(await a.changePassword(u, "wrong", "a new password", here.id, 10)).toBe(false);
+    expect(await a.changePassword(u, SAMPLE_PASSWORD, "a new password", here.id, 10)).toBe(true);
+    expect(await readSession(there)).toBeNull();
+    expect(await countOthers(u.id, here.id)).toBe(0);
+    expect(await a.checkPassword(ME.username, SAMPLE_PASSWORD)).toBeNull();
+    const again = (await a.checkPassword(ME.username, "a new password"))!;
+    expect((await listPosts({ id: u.id, admin: false, author: authorKey(again.author) }, { mine: true })).map((p) => p.id)).toEqual([1247, 1239, 1203]);
+  });
+
+  test("details can change, but not to someone else's name", async () => {
+    const { id } = await make1();
+    expect(await a.updateDetails(id, { ...NEW, username: ME.username })).toBe("username");
+    expect(await a.updateDetails(id, { ...NEW, email: ME.email })).toBe("email");
+    expect(await a.updateDetails(id, { ...NEW, username: "karim", phone: "01812345678" })).toBeNull();
+    expect((await a.checkPassword("KARIM", NEW.password))!.user).toMatchObject({ username: "karim", phone: "01812345678" });
+    expect(await a.checkPassword("rahim_01", NEW.password)).toBeNull();
+  });
+});
+
+describe("second step", () => {
+  test("a code works once, and an older one never after it", async () => {
+    const { user: u } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
+    const now = Date.now();
+    expect(await a.checkCode(u, "000000x", now)).toBe(false);
+    expect(await a.checkCode(u, code(utf8("some other secret!!!"), now), now)).toBe(false);
+    expect(await a.checkCode(u, code(SAMPLE_TOTP, now), now)).toBe(true);
+    expect(await a.checkCode(u, code(SAMPLE_TOTP, now), now)).toBe(false);
+    expect(await a.checkCode(u, code(SAMPLE_TOTP, now - 30_000), now)).toBe(false);
+    expect(await a.checkCode(u, code(SAMPLE_TOTP, now + 30_000), now)).toBe(true);
+  });
+
+  test("recovery codes: ten, only after setup, each once, not readable in the table", async () => {
+    const { id } = await make1();
+    const codes = (await a.finishSetup(id))!;
+    expect(codes).toHaveLength(10);
+    expect(await a.finishSetup(id)).toBeNull(); // no second set by replaying the request
+    expect(JSON.stringify(await db.select().from(recoveryCodes))).not.toContain(codes[0].replace("-", ""));
+    const u = await user(id);
+    expect(await a.checkCode(u, codes[0].toLowerCase())).toBe(true);
+    expect(await a.checkCode(u, codes[0])).toBe(false);
+    expect(await a.recoveryLeft(id)).toBe(9);
+    expect(await a.checkCode(await user((await reader(ME.username)).id), codes[1])).toBe(false); // someone else's
+  });
+});
+
+describe("sessions", () => {
+  test("open, expire, end", async () => {
+    const { id, author } = await make1();
+    const token = await startSession(id, "full", author);
+    expect(await readSession(token)).toMatchObject({ stage: "full", user: { id }, author });
+    expect(JSON.stringify(await db.select().from(sessions))).not.toContain(token);
+    expect(await readSession(token.replace(/^./, (x) => (x === "A" ? "B" : "A")))).toBeNull();
+    expect(await readSession("")).toBeNull();
+    expect(await readSession(token, Date.now() + IDLE + 1000)).toBeNull();
+    await db.update(sessions).set({ createdAt: new Date(Date.now() - LONGEST - 1000) });
+    expect(await readSession(token)).toBeNull();
+    const second = await startSession(id, "full", author);
+    await endSession(second);
+    expect(await readSession(second)).toBeNull();
+  });
+
+  test("a step up replaces the old token, and a half sign-in lasts ten minutes", async () => {
+    const { id, author } = await make1();
+    const half = await startSession(id, "code", author);
+    const s = (await readSession(half))!;
+    expect(await readSession(half, Date.now() + 11 * 60_000)).toBeNull();
+    const full = await startSession(id, "full", s.author, s.id);
+    expect(await readSession(half)).toBeNull();
+    expect((await readSession(full))!.stage).toBe("full");
+  });
+});
+
+test("disabling an account cuts off open sessions and new sign-ins", async () => {
+  const { id, author } = await make1();
+  const token = await startSession(id, "full", author);
+  await setDisabled((await reader("sample_admin")).id, id, true);
+  expect(await readSession(token)).toBeNull();
+  expect(await a.checkPassword(NEW.username, NEW.password)).toBeNull();
+});
+
+test("throttle: stops after the limit, then opens again", async () => {
+  expect([await a.allow("x", 2, 15), await a.allow("x", 2, 15), await a.allow("x", 2, 15), await a.allow("y", 2, 15)]).toEqual([true, true, false, true]);
+  await db.update(throttle).set({ until: new Date(Date.now() - 1000) });
+  expect(await a.allow("x", 2, 15)).toBe(true);
+  for (let i = 0; i < 3; i++) await a.allow("x", 2, 15);
+  await a.clearTries("x");
+  expect(await a.allow("x", 2, 15)).toBe(true);
+});
+
+// Someone who can write to the database but does not have the keys.
+describe("an attacker with the database", () => {
+  test("cannot make themselves an admin or re-enable an account", async () => {
+    const { id, author } = await make1();
+    const token = await startSession(id, "full", author);
+    await db.update(users).set({ role: "admin" }).where(eq(users.id, id));
+    expect(await readSession(token)).toBeNull();
+    expect(await a.checkPassword(NEW.username, NEW.password)).toBeNull();
+  });
+
+  test("cannot swap a password hash in from another account", async () => {
+    const { id } = await make1();
+    const victim = await reader("sample_admin");
+    const [mine] = await db.select().from(users).where(eq(users.id, id));
+    await db.update(users).set({ password: mine.password, authorSecret: mine.authorSecret }).where(eq(users.id, victim.id));
+    expect(await a.checkPassword("sample_admin", NEW.password)).toBeNull();
+  });
+
+  test("cannot change text, status, dates or history without it showing, and an admin cannot re-sign it by accident", async () => {
+    const me = await reader(ME.username), admin = await reader("sample_admin");
+    const damaged = async (id: number) => !(await getPost(me, id))!.stored.macValid;
+    const [a1239] = await db.select().from(complaints).where(eq(complaints.id, 1239));
+    await db.update(complaints).set({ status: "resolved" }).where(eq(complaints.id, 1247));
+    expect(await damaged(1247)).toBe(true);
+    expect(await changeStatus(admin.id, 1247, "resolved", "rejected", "x")).toBe(false);
+    await db.update(complaints).set({ body: a1239.body }).where(eq(complaints.id, 1231));
+    expect(await damaged(1231)).toBe(true);
+    await db.update(complaints).set({ createdAt: new Date(0) }).where(eq(complaints.id, 1214));
+    expect(await damaged(1214)).toBe(true);
+    await db.update(statusEvents).set({ status: "rejected" }).where(and(eq(statusEvents.complaintId, 1239), eq(statusEvents.status, "review")));
+    expect(await damaged(1239)).toBe(true);
+    expect(await damaged(1203)).toBe(false);
+  });
+
+  test("cannot break the feed by writing rubbish into one post", async () => {
+    const me = await reader(ME.username);
+    await db.update(complaints).set({ body: "rubbish", title: "", mac: "" }).where(eq(complaints.id, 1239));
+    expect((await listPosts(me)).filter((p) => p.stored.macValid)).toHaveLength(5); // #1228 is damaged in the sample data
+  });
+
+  test("cannot slip in a key of their own", async () => {
+    await db.update(keys).set({ fingerprint: "0000" }).where(eq(keys.purpose, "seal"));
+    forgetKeys();
+    await expect(keyring()).rejects.toThrow("integrity");
+    forgetKeys();
+  });
+
+  // The promise the whole site rests on.
+  test("cannot find out who wrote a post, even with every key the site has", async () => {
+    const me = await reader(ME.username), other = await reader("sample_reader");
+    await setMeToo(me, 1214, true);
+    const posts = await db.select().from(complaints), answers = await db.select().from(replies);
+    expect(posts.filter((p) => wroteIt(me, p.authorTag))).toHaveLength(3); // the author can
+    expect(posts.filter((p) => wroteIt(other, p.authorTag))).toHaveLength(0);
+    // No two tags are alike, so two posts by one person can't be linked either.
+    const tags = [...posts, ...answers].map((p) => p.authorTag);
+    expect(new Set(tags).size).toBe(tags.length);
+    // Everything the site itself can open about an account, and the whole session table: no author secret in it.
+    const { author } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
+    await startSession(me.id, "full", author);
+    const k = await keyring();
+    for (const row of [...(await db.select().from(users)), ...(await db.select().from(sessions))]) {
+      expect(() => k.decrypt("content", `v1.${row.authorSecret}`)).toThrow();
+    }
+    // And no column anywhere joins a complaint, reply, Me too or report to a user.
+    const links = await db.execute(sql`select table_name, column_name from information_schema.columns where table_schema = 'public' and table_name in ('complaints', 'replies', 'me_too', 'reports') and column_name ~ 'user|account|author_id|reporter'`);
+    expect(links.rows).toEqual([]);
+  });
+});

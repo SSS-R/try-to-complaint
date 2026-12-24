@@ -1,0 +1,98 @@
+# Try To Complaint: how it works
+
+Built and tested 2026-12-24. This describes the code as it is. ❓ marks what still needs an answer.
+
+## 1. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | TypeScript, Node 24 | Our own PBKDF2 at 600,000 rounds takes about 0.4 s. In Python it would take minutes (see `FINDINGS.md`). |
+| App | Next.js 16 (App Router, server actions) | one codebase for pages and server |
+| Database | PostgreSQL 18 on `noah`, Drizzle ORM | real SQL for the "dump the database" demo; Drizzle has no crypto of its own |
+| Look | design D: monochrome, Tailwind 4 and `src/app/d/d.css` | |
+| Tests | Vitest, PGlite | PGlite is Postgres in memory, so tests never touch the real database |
+
+**No ready-made crypto.** ESLint fails on `node:crypto`, `crypto.subtle` and every common crypto or auth library
+(`eslint.config.mjs`). Two exceptions: tests may compare our results with Node's, and `src/crypto/entropy.ts` asks the system for a random seed.
+
+## 2. Algorithms (`src/crypto/`)
+
+| File | Standard | Used for |
+|---|---|---|
+| `sha256.ts`, `sha1.ts` | FIPS 180-4 | everything below. SHA-1 only for authenticator codes, which require it. |
+| `hmac.ts` | RFC 2104 | MACs, lookups, author proofs, TOTP |
+| `pbkdf2.ts` | RFC 8018 | passwords: HMAC-SHA256, 16-byte random salt, 600,000 rounds |
+| `drbg.ts` | NIST SP 800-90A | every random value |
+| `rsa.ts`, `bigint.ts` | RFC 8017 | **algorithm 1:** RSA-2048 with OAEP |
+| `p256.ts`, `elgamal.ts` | P-256, ElGamal, Koblitz encoding | **algorithm 2:** text, 30 bytes per curve point |
+| `totp.ts` | RFC 6238 | second step |
+
+- **Only asymmetric encryption.** No AES, no hybrid scheme, no ECIES (which hides AES inside). Long text becomes many ElGamal
+  chunks: slow and bulky on purpose.
+- ❓ **Ask the teacher:** our generator makes every random value, but its first seed comes from the operating system. No program
+  can create that by itself.
+- `BigInt` arithmetic is not constant-time, so a precise timing attack is outside what we protect against. Worth saying in the viva.
+
+## 3. Keys (`src/kms/keys.ts`)
+
+| Purpose | Algorithm | Protects |
+|---|---|---|
+| `details` | RSA-2048 | username, email, phone, department, authenticator secret |
+| `content` | P-256 | complaints, replies, status notes, reports |
+| `seal` | HMAC | the MAC on every protected row |
+| `lookup` | HMAC | finding an account by username or email; recovery codes |
+
+- **Generate:** on first use, from our own generator.
+- **Store:** in the `keys` table, private parts encrypted under a master RSA key that exists only in `MASTER_KEY`. Each key row has
+  its own MAC, so nobody can slip in a key of their own.
+- **Distribute:** `GET /api/keys` publishes the public keys and fingerprints.
+- **Rotate:** Admin, Keys. A new version takes all writes, every row is moved over, and the old version is retired once nothing uses
+  it. A row that failed its check is never moved, because re-signing it would hide the tampering. `lookup` can't rotate: recovery
+  codes can't be recomputed.
+
+## 4. Stored rows (`src/db/sealed.ts`)
+
+- An encrypted value looks like `v2.<ciphertext>`. The number says which key opens it.
+- `mac` = HMAC over the table name and **every** column, including status, role and dates. It is checked before anything is
+  decrypted. A row that fails is shown as damaged, and a damaged account can't sign in.
+- Readable on purpose: board, status, dates, role. They are needed for filtering, and the MAC still covers them.
+- **What a MAC can't show:** a row that was deleted completely, or an old copy of a row put back.
+
+## 5. Anonymity (`src/auth/author.ts`)
+
+Goal: nobody can find out who wrote a post, not even us with every key.
+
+- Each account has a random **author secret**. It is encrypted with a key made from the student's password, and for a signed-in
+  session with a key made from the cookie. The site stores neither.
+- A post stores `nonce.HMAC(author secret, nonce)`. The author's own session can recognise it. To everyone else it is noise, and two
+  posts by one person can't be linked.
+- "Me too" and reports work the same way: one per student, without a name.
+- **The cost:** a forgotten password can't be reset without losing the link to your own posts, so there is no reset.
+- **What it doesn't hide:** someone who controls the running server while a student is signed in could watch that session, and the
+  server's own request logs can show addresses and times. Turn off or shorten those logs before going live.
+
+## 6. Accounts and sessions (`src/auth/`)
+
+- **Sign-up:** details, password (10 or more characters), authenticator app (required), then ten one-time recovery codes.
+- **Sign-in:** password, then code. Between the two, the session can do nothing else and lasts 10 minutes. A code works once.
+- **Limits per 15 minutes:** 5 wrong passwords per person and network, 30 per person, 200 per network, 5 wrong codes.
+- **Sessions:** a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-session` over https). The database holds only its
+  SHA-256. Ends after 30 idle minutes or 12 hours. New token at every step. Changing the password signs out other devices.
+- **Roles:** `student` and `admin`. Every page and action calls `currentUser`, `requireStudent` or `requireAdmin`; hiding a button is not
+  the check. Others get "not found" on admin pages. `src/proxy.ts` only redirects early.
+- **Headers:** content security policy, HSTS, no framing (`next.config.ts`). Scripts may be inline because Next.js puts its own into
+  prepared pages.
+
+## 7. Demo ideas
+
+1. Open a row in the database: only ciphertext. Open the same record in the Vault inspector.
+2. Change one row by hand, wait for a reload: the post is withheld. Sample #1228 is already like that.
+3. Set your own `role` to `admin` in the database: the account stops working.
+4. Rotate a key and watch the version and ciphertext change while the text stays.
+
+## 8. Before real students use it
+
+- `noah`: pending security updates, nightly backups to another disk, a separate live database, its own hostname with https.
+- A copy of the live `MASTER_KEY` somewhere safe and separate from the backups.
+- Proof that the email is real (an emailed code). Today only its ending is checked.
+- The reverse proxy must set `X-Forwarded-For` itself, because the sign-in limits use its last address.
