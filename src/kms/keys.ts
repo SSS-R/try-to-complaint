@@ -22,7 +22,7 @@ let master: { rsa: RsaPrivate; mac: HmacKey } | undefined;
 function masterKey() {
   if (master) return master;
   const secret = unb64(process.env.MASTER_KEY ?? "");
-  if (secret.length !== 256) throw new Error("MASTER_KEY is not set. Run `npm run keys:master` once.");
+  if (secret.length !== 256) throw new Error("MASTER_KEY is not set. Sharing a database? Use the same key as your group. Only a new, empty database needs `npm run keys:master`.");
   return (master = { rsa: rsaFromPrimes(toBig(secret.subarray(0, 128)), toBig(secret.subarray(128))), mac: hmacKey(hmac(secret, utf8("key table"))) });
 }
 export function newMasterKey() {
