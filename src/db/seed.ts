@@ -11,7 +11,7 @@ import { write } from "./sealed.ts";
 
 // Test accounts for the test database. The live site never gets these: see the check at the bottom.
 export const SAMPLE_PASSWORD = "sample-pass-447";
-export const SAMPLE_TOTP = utf8("ttc sample app secre"); // 20 bytes; scan or type it once from the README
+export const SAMPLE_TOTP = utf8("ttc sample app secre"); // 20 bytes; scan or type it once from SETUP.md
 const SAMPLE = { phone: "01700000000", department: "CSE", password: SAMPLE_PASSWORD, totp: SAMPLE_TOTP, confirmed: true };
 const PEOPLE: NewAccount[] = [
   { ...SAMPLE, username: ME.username, email: ME.email },
