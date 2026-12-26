@@ -3,30 +3,26 @@ import { connection } from "next/server";
 import { Suspense, type ComponentType, type ReactNode } from "react";
 import type { IconProps } from "@phosphor-icons/react";
 import {
-  Bell, CaretUp, CheckCircle, FileText, Gavel, House, MagnifyingGlass, Plus, Question,
-  Scroll, ShieldCheck, SidebarSimple, TrendUp, User,
+  Bell, CaretUp, CheckCircle, FileText, Gavel, House, MagnifyingGlass, Plus,
+  SidebarSimple, TrendUp, User, X,
 } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/auth/current-user";
 import { countOpenReports } from "@/domain/admin";
-import { BOARDS, boardName, type BoardSlug } from "@/domain/boards";
+import { BOARDS, STATUS_LABEL, boardName, type BoardSlug } from "@/domain/boards";
 import type { Reader } from "@/auth/author";
 import { countPosts, getInbox, listPosts } from "@/domain/complaints";
-import { NavButton } from "./controls";
-import { Avatar, BOARD_META, BoardIcon, Brand, StatusTrack } from "./ui";
+import { NavButton, NavTip } from "./controls";
+import { CreateTab } from "./create-tab";
+import { SearchBox } from "./search-box";
+import { ABOUT, Avatar, BOARD_META, BoardIcon, Brand, Go, IconSwap, Skeleton } from "./ui";
 import { homeHref, plural } from "./util";
 
-const TRUE = [
-  "No username is stored on a complaint. Even the site's own keys can't tell who wrote it.",
-  "Text is sealed with EC-ElGamal on P-256, and your profile with RSA-OAEP.",
-  "Every record carries an HMAC integrity seal.",
-];
-
-export type Nav = "home" | "popular" | "resolved" | "mine" | "new" | "profile" | "inbox" | "admin";
+export type Nav = "home" | "popular" | "resolved" | "mine" | "new" | "profile" | "inbox" | "admin" | (typeof ABOUT)[number]["key"];
 
 function Item({ href, Icon, label, on }: { href: string; Icon: ComponentType<IconProps>; label: string; on: boolean }) {
   return (
     <Link href={href} className="d-nav" aria-current={on ? "page" : undefined}>
-      <Icon size={22} weight={on ? "fill" : "regular"} aria-hidden="true" />{label}
+      <Icon size={22} weight={on ? "fill" : "regular"} aria-hidden="true" /><span>{label}</span>
     </Link>
   );
 }
@@ -40,12 +36,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// Placeholder target for Rules / Privacy: the anonymity explainer is the only policy text that exists yet.
-const POLICY = "/d#how";
-
 function BellLink({ unread }: { unread: number }) {
   return (
-    <Link href="/d/inbox" className="d-iconbtn d-bell" aria-label={`Inbox, ${unread} unread`}>
+    <Link href="/d/inbox" className="d-iconbtn" aria-label={`Inbox, ${unread} unread`}>
       <Bell size={22} aria-hidden="true" />
       {unread > 0 && <span className="d-badge" aria-hidden="true">{unread}</span>}
     </Link>
@@ -75,7 +68,9 @@ function Tab({ href, Icon, label, on }: { href: string; Icon: ComponentType<Icon
 function StudentTabs({ nav }: { nav?: Nav }) {
   return (
     <>
-      <Link href="/d/new" className="d-tab d-tab-create" aria-current={nav === "new" ? "page" : undefined}><span className="d-tab-sq" aria-hidden="true"><Plus size={24} weight="bold" /></span>Create</Link>
+      {nav === "new"
+        ? <Link href="/d/new" className="d-tab d-tab-create" aria-current="page"><span className="d-tab-plus" aria-hidden="true"><Plus size={24} weight="bold" /></span>Create</Link>
+        : <CreateTab />}
       <Tab href="/d/inbox" Icon={Bell} label="Inbox" on={nav === "inbox"} />
     </>
   );
@@ -97,13 +92,13 @@ async function SidePanel() {
       <section className="d-panel" aria-labelledby="mc-h">
         <h2 id="mc-h" className="d-ph2">Moderation</h2>
         <p className="d-muted">{n ? `${plural(n, "post or reply is", "posts or replies are")} reported and waiting.` : "No open reports."}</p>
-        <div><Link href="/d/admin/reports" className="d-lnk">View reports</Link></div>
+        <div><Link href="/d/admin/reports" className="d-lnk">View reports<Go /></Link></div>
       </section>
     );
   }
   return (
     <section className="d-panel" aria-labelledby="mc-h">
-      <div className="d-panel-h"><h2 id="mc-h" className="d-ph2">Your complaints</h2><Link href="/d/home?mine=1" className="d-lnk">View all</Link></div>
+      <div className="d-panel-h"><h2 id="mc-h" className="d-ph2">Your complaints</h2><Link href="/d/home?mine=1" className="d-lnk">View all<Go /></Link></div>
       <MyComplaints me={me} />
     </section>
   );
@@ -117,9 +112,8 @@ async function MyComplaints({ me }: { me: Reader }) {
       {mine.map((c) => (
         <li key={c.id}>
           <Link href={`/d/c/${c.id}`} className="d-mine">
-            <span className="d-mine-t">{c.title}</span>
-            <StatusTrack c={c} variant="mini" />
-            <span className="d-note">{plural(c.meToo + (c.meTooOn ? 1 : 0), "student", "students")}, {plural(c.replyCount, "reply", "replies")}</span>
+            <strong>{c.title}</strong>
+            <span className="d-note">{STATUS_LABEL[c.status]}</span>
           </Link>
         </li>
       ))}
@@ -133,22 +127,18 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
     <div className="d-app">
       <header className="d-top">
         <Brand href="/d/home" />
-        <form role="search" action="/d/home" className="d-search">
-          <MagnifyingGlass size={18} className="d-mag" aria-hidden="true" />
-          <label htmlFor="d-q" className="d-sr">Search complaints</label>
-          <input id="d-q" name="q" type="search" placeholder="Search complaints" autoComplete="off" maxLength={100} key={q} defaultValue={q} />
-        </form>
+        <SearchBox q={q} />
         <div className="d-top-r">
-          <NavButton kind="search" className="d-iconbtn d-search-btn" label="Search"><MagnifyingGlass size={22} aria-hidden="true" /></NavButton>
+          <NavButton kind="search" className="d-iconbtn d-search-btn" label="Search"><IconSwap><MagnifyingGlass size={22} /><X size={22} /></IconSwap></NavButton>
           <Suspense fallback={<NewButton />}><StudentOnly><NewButton /></StudentOnly></Suspense>
           <Suspense fallback={<BellLink unread={0} />}><InboxBell /></Suspense>
-          <Link href="/d/profile" className="d-me" aria-label="Profile"><Avatar size={32} round /></Link>
+          <Link href="/d/profile" className="d-me" aria-label="Profile"><Avatar size={32} /></Link>
         </div>
       </header>
 
       <div className="d-body">
         <aside id="d-side" className="d-left" aria-label="Sidebar">
-          <NavButton kind="menu" className="d-collapse-btn" label="Collapse or expand sidebar"><SidebarSimple size={20} aria-hidden="true" /></NavButton>
+          <NavButton kind="menu" className="d-iconbtn d-collapse-btn" label="Collapse or expand sidebar"><SidebarSimple size={20} aria-hidden="true" /></NavButton>
           <nav className="d-left-in" aria-label="Main">
             <Item href="/d/home" Icon={House} label="Home" on={nav === "home"} />
             <Item href="/d/home?sort=hot" Icon={TrendUp} label="Popular" on={nav === "popular"} />
@@ -157,16 +147,15 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
             <Section title="Boards">
               {BOARDS.map((b) => (
                 <Link key={b.slug} href={homeHref({ board: b.slug })} className="d-nav" aria-current={board === b.slug ? "page" : undefined}>
-                  <BoardIcon slug={b.slug} size={28} />{b.name}
+                  <BoardIcon slug={b.slug} /><span>{b.name}</span>
                 </Link>
               ))}
             </Section>
             <Section title="About">
-              <Item href={POLICY} Icon={Scroll} label="Rules" on={false} />
-              <Item href={POLICY} Icon={ShieldCheck} label="Privacy" on={false} />
-              <Item href="/d#how" Icon={Question} label="How anonymity works" on={false} />
+              {ABOUT.map((a) => <Item key={a.key} href={a.href} Icon={a.Icon} label={a.label} on={nav === a.key} />)}
             </Section>
           </nav>
+          <NavTip />
         </aside>
 
         <div className="d-content">
@@ -174,26 +163,13 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
           <aside className="d-rail" aria-label="About">
             {aboutBoard && (
               <section className="d-panel" aria-labelledby="bp-h">
-                <div className="d-bp">
-                  <BoardIcon slug={aboutBoard} size={40} />
-                  <h2 id="bp-h" className="d-bp-name">{boardName(aboutBoard)}</h2>
-                </div>
+                <h2 id="bp-h" className="d-ph2">{boardName(aboutBoard)}</h2>
                 <p className="d-muted">{BOARD_META[aboutBoard].desc}</p>
-                <Suspense fallback={<p className="d-note">Counting complaints</p>}><BoardCount board={aboutBoard} /></Suspense>
+                <Suspense fallback={<Skeleton bars={[["150px", 14, 0]]} label="Counting complaints" />}><BoardCount board={aboutBoard} /></Suspense>
               </section>
             )}
-            <Suspense fallback={<section className="d-panel"><p className="d-note">Loading</p></section>}><SidePanel /></Suspense>
-            <section className="d-panel" aria-labelledby="ab-h">
-              <h2 id="ab-h" className="d-ph2">How you stay anonymous</h2>
-              <ul className="d-true">
-                {TRUE.map((t) => <li key={t} className="d-muted"><ShieldCheck size={18} weight="fill" aria-hidden="true" />{t}</li>)}
-              </ul>
-            </section>
-            <footer className="d-rfoot">
-              <p><Link href={POLICY}>Rules</Link> <Link href={POLICY}>Privacy</Link> <Link href="/d#how">Accessibility</Link></p>
-              <p>Test version with sample data. Unofficial, not run by BRAC University.</p>
-              <p>Try To Complaint, 2026</p>
-            </footer>
+            <Suspense fallback={<Skeleton bars={[["130px", 16, 0], ["100%", 14, 22], ["40%", 12], ["90%", 14, 22], ["40%", 12]]} label="Loading your complaints" />}><SidePanel /></Suspense>
+            <p className="d-note">Sample data. Unofficial, not run by BRAC University.</p>
           </aside>
         </div>
       </div>

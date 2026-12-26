@@ -10,7 +10,7 @@ Design D, first version. **Screen** is how things stood when this list was appro
 | S1 | Post a complaint: board, title, text. It gets a public number. | ✅ | Encrypted text (EC-ElGamal), MAC |
 | S2 | Read the feed: 7 boards, sorted Hot / New / Resolved | ✅ | Decrypt and MAC check on every read |
 | S3 | Search titles and text | ✅ | Decrypted on the server, nothing readable in the database |
-| S4 | Open a complaint: full text, status history, replies, sealed record | ✅ | Vault inspector |
+| S4 | Open a complaint: full text, status history, replies | ✅ | Integrity check: a changed record is withheld |
 | S5 | "Me too": one per student, can be undone | ✅ | Who pressed is stored as an HMAC, not a name |
 | S6 | Reply, and reply to a reply, always as "Anonymous student" | ✅ | Encrypted text, MAC |
 | S7 | My complaints, visible only to me | ✅ | Author proof only the student's own session can check |

@@ -15,9 +15,9 @@ export function Similar({ title }: { title: string }) {
   return (
     <div role="status">
       {found.length > 0 && (
-        <div className="d-inset">
-          <p className="d-label">Already posted? A Me too counts more than a second post.</p>
-          <ul className="d-stack">
+        <div className="d-stack" style={{ paddingTop: 8 }}>
+          <p className="d-label">Already posted? Press Me too there instead</p>
+          <ul className="d-stack d-arrive">
             {found.map((c) => <li key={c.id}><Link href={`/d/c/${c.id}`} className="d-lnk">{c.title}</Link> <span className="d-note">{STATUS_LABEL[c.status]}</span></li>)}
           </ul>
         </div>

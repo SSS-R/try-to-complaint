@@ -1,5 +1,8 @@
 # Try To Complaint: four design directions (for picking one)
 
+> **History.** D was picked. The code of A, B, C and the picker was deleted 2026-12-26 and is still in git
+> (`8865b5e`). `/` now shows D's landing page.
+
 All four are built on the same mock data so they compare fairly. Routes: `/a`, `/b`, `/c`, `/d`.
 The picker is at `/`. Each one has: landing, two-step sign-in, home, new complaint, and complaint
 detail with the **Vault inspector** (what is actually stored: ciphertext, key version, key
@@ -80,8 +83,42 @@ pinned the fourth (Reddit-style).
 
 ## D. "Board": community boards, Reddit-style (pinned by Rafi)
 
-> **Chosen as the final design by Rafi, 2026-12-24.** Post titles and text sit on the same gradient inset
-> panel as the Vault inspector (`.d-inset`).
+> **Chosen as the final design by Rafi, 2026-12-24.** Post titles and text sit on a gradient inset
+> panel (`.d-inset`).
+>
+> **Stripped back 2026-12-26** at Rafi's request, against a list of AI design habits. These rules now win over
+> anything below:
+> five solid greys per theme (only the shade behind a dialog is see-through); one typeface (Onest, Hind Siliguri for Bangla), monospace only for
+> keys and codes people copy by hand; no letter-spacing changes; space instead of dividers; no pills or tags, status is
+> an icon and a word; boxes are a flat fill without a border (menus and dialogs keep a thin edge) and never sit inside another box; 8px corners; no numbered steps, eyebrows,
+> italics or all caps; no full stop at the end of a title; one short sentence of help at most.
+> Motion is kept to: Me too ring, post opening into its page, blurred slide between sign-in steps, hidden post falling
+> away while the gap closes, dialogs that leave in 90 ms, tooltip travelling along the collapsed sidebar, board rows
+> filling from the side the pointer enters, line drawn under a focused field, text boxes that grow, drawn underlines.
+> All of it is off with reduced motion.
+>
+> **Second list, same day.** One text line per column: filled boxes overhang so their text lines up with the text above.
+> Motion moves, scales and fades, and must never drop under 24 fps (slowest frame measured: 48 fps, on the
+> development PC). Every shade stays neutral. Button labels never wrap. There are no gradients and no shadows; if one is ever
+> added, the gradient is eased and the shadow takes the tone of what it falls on. Nothing under 500 weight. Anything
+> urgent says so in words ("New", "You have no recovery codes left"), never by shade alone. Full-height screens use
+> `svh`. Quote marks hang outside the text.
+>
+> **Small transitions, same day.** Each one reports something: digits that changed in a count, a button's label while it
+> works, an icon that became its opposite, a tick for something finished or chosen, a shake for a wrong field, a toast for
+> something done out of sight (with Undo after hiding a post). Waiting shows shapes of the content, and only after 150 ms.
+> A post's menu grows out of its own button. On phones, Create splits into the boards and the chosen one is filled in.
+> The shimmer is the one visible gradient, and it is eased. New ones have to earn their place the same way.
+>
+> **Words we don't use**, on the site or in the docs: this matters, why X matters, dependable, quietly, genuinely, steady,
+> practical, thoughtful, meaningful, clearer, builds trust, modest, reflects, broader, polished, crowded, manageable,
+> signals, no signal, at its core, often called, the result is, looking ahead, together these, what comes next, in plain
+> terms, a real difference, the good news is, just as important, rather than simply, especially valuable, adds another
+> layer, "more than X, it's Y".
+
+> **Changed 2026-12-26.** Rafi had the Vault inspector removed from D, and the landing page redesigned around a
+> crowd of identical figures: press Me too and you become one of them. Rules, Privacy and How anonymity works
+> are now their own pages.
 >
 > **Restyled 2026-12-24.** Rafi asked for D in the style of C, then "only the variants of black
 > and white". D keeps its boards, Me too, threads, status track and themes, and takes C's type (Onest,

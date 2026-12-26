@@ -53,8 +53,8 @@ describe("feed", () => {
   });
 
   test("withholds the text of a post that fails its check", async () => {
-    expect(await c.getPost(me, 1228)).toMatchObject({ title: "This complaint failed its integrity check", body: "", stored: { macValid: false } });
-    expect(await c.getPost(me, 1247)).toMatchObject({ stored: { macValid: true } });
+    expect(await c.getPost(me, 1228)).toMatchObject({ title: "This complaint failed its integrity check", body: "", damaged: true });
+    expect(await c.getPost(me, 1247)).toMatchObject({ damaged: false });
   });
 });
 

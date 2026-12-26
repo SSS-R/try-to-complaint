@@ -19,9 +19,9 @@ export default async function Log(props: PageProps<"/d/admin/log">) {
   const now = new Date();
   return (
     <AdminShell tab="log" title="Activity log">
-      <p className="d-muted">Everything admins do is kept here. Each line carries a MAC, so a changed one shows.</p>
+      <p className="d-muted">Everything admins do is kept here.</p>
       {lines.length ? (
-        <ol className="d-panel d-log">
+        <ol className="d-log">
           {lines.slice(0, PAGE).map((l) => (
             <li key={l.id}>
               <p>
@@ -29,12 +29,12 @@ export default async function Log(props: PageProps<"/d/admin/log">) {
                 {l.user ? <strong>{l.user}</strong> : l.complaintId && <Link href={`/d/c/${l.complaintId}${l.replyId ? `#r${l.replyId}` : ""}`} className="d-lnk">{l.replyId && l.action !== "reply" ? "a reply on " : ""}#{l.complaintId}</Link>}
               </p>
               {l.detail && <p className="d-muted">{l.detail}</p>}
-              <time className="d-note" dateTime={l.at.toISOString()}>{shortDate(l.at)} · {shortAgo(l.at, now)}</time>
+              <time className="d-note" dateTime={l.at.toISOString()}>{shortDate(l.at)}, {shortAgo(l.at, now)}</time>
             </li>
           ))}
         </ol>
       ) : <Empty title="Nothing yet" text="Status changes, hidden posts and account changes will be listed here." />}
-      {lines.length > PAGE && <Link href={`/d/admin/log?before=${lines[PAGE - 1].id}`} className="d-btn d-btn-ghost">Older</Link>}
+      {lines.length > PAGE && <Link href={`/d/admin/log?before=${lines[PAGE - 1].id}`} className="d-btn">Older</Link>}
     </AdminShell>
   );
 }

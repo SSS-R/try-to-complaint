@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition, type RefObject } from "react";
 import { withdraw } from "../actions";
+import { Submit } from "./motion";
 import { FAILED } from "./util";
 
 export function WithdrawDialog({ id, dialog }: { id: number; dialog: RefObject<HTMLDialogElement | null> }) {
@@ -12,10 +13,10 @@ export function WithdrawDialog({ id, dialog }: { id: number; dialog: RefObject<H
       <p>It is deleted for good, along with its replies and Me toos.</p>
       <p role="alert" className="d-err">{msg}</p>
       <div className="d-row">
-        <button type="button" className="d-btn d-btn-ghost" autoFocus onClick={() => dialog.current?.close()}>Keep it</button>
-        <button type="button" className="d-btn d-btn-primary" disabled={pending} onClick={() => start(async () => setMsg((await withdraw(id).catch((e) => { if (e?.digest?.startsWith("NEXT_")) throw e; return FAILED; })) ?? ""))}>
-          {pending ? "Withdrawing" : "Withdraw"}
-        </button>
+        <button type="button" className="d-btn" autoFocus onClick={() => dialog.current?.close()}>Keep it</button>
+        <Submit type="button" pending={pending} busy="Withdrawing" onClick={() => start(async () => setMsg((await withdraw(id).catch((e) => { if (e?.digest?.startsWith("NEXT_")) throw e; return FAILED; })) ?? ""))}>
+          Withdraw
+        </Submit>
       </div>
     </dialog>
   );

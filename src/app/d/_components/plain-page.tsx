@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
-import { Brand } from "./ui";
+import { ViewTransition, type ReactNode } from "react";
+import { Brand, FORM_BARS, Skeleton } from "./ui";
 
-// Sign-in, sign-up and setup: just the name and one card.
+// Sign-in, sign-up and setup: just the name and one form.
 export const PlainPage = ({ children }: { children: ReactNode }) => (
   <>
     <div className="d-wrap"><header className="d-lhead"><Brand /></header></div>
-    <main className="d-narrow">{children}</main>
+    {/* Outside <main>: React only slides a page when nothing wraps the transition. */}
+    <ViewTransition enter="step" exit="step" default="none"><main className="d-narrow">{children}</main></ViewTransition>
   </>
 );
-export const Loading = () => <div className="d-card d-pad"><p className="d-note">Loading</p></div>;
+export const Loading = () => <Skeleton bars={FORM_BARS} label="Loading" />;

@@ -1,23 +1,25 @@
 "use client";
 import { useId, useRef, useState, useTransition } from "react";
 import { LIMITS } from "@/domain/validate";
+import { shake, Submit } from "./motion";
 import { FAILED } from "./util";
 
 type Run = (note: string) => Promise<string | null>;
 type P = { label: string; title: string; text: string; go: string; run: Run; note?: string; className?: string };
 
 // A button that asks first. `note` adds a text box with that label; what is typed goes to `run`.
-export function ConfirmButton({ label, title, text, go, run, note, className = "d-btn d-btn-ghost d-btn-sm" }: P) {
+export function ConfirmButton({ label, title, text, go, run, note, className = "d-btn d-btn-sm" }: P) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const id = useId();
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     start(async () => {
       const error = await run(value).catch(() => FAILED);
-      if (error) return setMsg(error);
+      if (error) { shake(form.querySelector("textarea") ?? form); return setMsg(error); }
       setValue("");
       dialog.current?.close();
     });
@@ -37,8 +39,8 @@ export function ConfirmButton({ label, title, text, go, run, note, className = "
           )}
           <p role="alert" className="d-err">{msg}</p>
           <div className="d-row">
-            <button type="button" className="d-btn d-btn-ghost" onClick={() => dialog.current?.close()}>Cancel</button>
-            <button className="d-btn d-btn-primary" disabled={pending}>{pending ? "Working" : go}</button>
+            <button type="button" className="d-btn" onClick={() => dialog.current?.close()}>Cancel</button>
+            <Submit pending={pending} busy="Working">{go}</Submit>
           </div>
         </form>
       </dialog>
@@ -47,7 +49,7 @@ export function ConfirmButton({ label, title, text, go, run, note, className = "
 }
 
 // No question asked: for actions that are easy to undo.
-export function RunButton({ label, run, className = "d-btn d-btn-ghost d-btn-sm" }: { label: string; run: () => Promise<string | null>; className?: string }) {
+export function RunButton({ label, run, className = "d-btn d-btn-sm" }: { label: string; run: () => Promise<string | null>; className?: string }) {
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   return (

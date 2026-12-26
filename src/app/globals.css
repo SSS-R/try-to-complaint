@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Directions scope their own tokens under .dir-a / .dir-b / .dir-c / .dir-d. */
+/* The site's styles are in src/app/d/d.css, scoped under .dir-d. */
 body {
   font-family: system-ui, sans-serif;
 }

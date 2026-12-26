@@ -1,21 +1,10 @@
-// SAMPLE DATA ONLY. Every complaint, number and ciphertext below is invented for the design
-// round. The ciphertexts are random-looking hex, NOT real encryption output.
+// SAMPLE DATA ONLY. Every complaint and number below is invented. Used by the seed, the tests and the landing page.
 
 import type { BoardSlug, Status } from "../domain/boards.ts";
 export * from "../domain/boards.ts";
 
 export type Event = { at: string; status: Status; note?: string };
 export type Reply = { id: string; official: boolean; body: string; at: string; replies?: Reply[] };
-
-export type StoredRecord = {
-  table: string;
-  algorithm: string; // which asymmetric scheme sealed the content
-  keyVersion: number;
-  keyFingerprint: string;
-  chunks: string[]; // ciphertext blocks as stored (hex)
-  mac: string;
-  macValid: boolean; // false = row was edited in the DB, integrity check fails
-};
 
 export type Complaint = {
   id: string;
@@ -29,36 +18,7 @@ export type Complaint = {
   mine: boolean; // filed by the signed-in sample student
   timeline: Event[];
   replies: Reply[];
-  stored: StoredRecord;
 };
-
-// Tiny deterministic generator so the fake hex is stable between renders (not crypto).
-function fakeHex(seed: number, bytes: number): string {
-  let x = seed * 2654435761 >>> 0;
-  let out = "";
-  for (let i = 0; i < bytes; i++) {
-    x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0;
-    out += (x & 0xff).toString(16).padStart(2, "0");
-  }
-  return out;
-}
-
-function stored(seed: number, chunks: number, macValid = true): StoredRecord {
-  return {
-    table: "complaints",
-    algorithm: "EC-ElGamal · P-256",
-    keyVersion: seed % 3 === 0 ? 2 : 3,
-    keyFingerprint: fakeHex(seed + 7, 8).match(/.{4}/g)!.join(":"),
-    chunks: Array.from({ length: chunks }, (_, i) => fakeHex(seed * 31 + i, 66)),
-    mac: fakeHex(seed + 99, 32),
-    macValid,
-  };
-}
-
-// Stand-in for the sealed record of a real complaint until build step 3 encrypts for real.
-// #1228 is the sample row whose integrity check fails.
-export const sampleRecord = (id: number, body: string) =>
-  stored(id, Math.max(1, Math.ceil(new TextEncoder().encode(body).length / 30)), id !== 1228);
 
 export const ME = {
   username: "student_7f2c", // sample
@@ -66,15 +26,6 @@ export const ME = {
   department: "CSE",
   joined: "2026-11-02",
   twoFactor: true,
-  storedProfile: {
-    table: "users",
-    algorithm: "RSA-OAEP · 2048",
-    keyVersion: 1,
-    keyFingerprint: "9c1e:44a0:7b3d:e215",
-    chunks: [fakeHex(501, 256), fakeHex(502, 256)],
-    mac: fakeHex(503, 32),
-    macValid: true,
-  } satisfies StoredRecord,
 };
 
 export const COMPLAINTS: Complaint[] = [
@@ -97,7 +48,6 @@ export const COMPLAINTS: Complaint[] = [
         replies: [{ id: "r2a", official: false, body: "Agreed, that should be the priority case.", at: "2026-12-11T10:30:00" }],
       },
     ],
-    stored: stored(1247, 4),
   },
   {
     id: "c1239",
@@ -118,7 +68,6 @@ export const COMPLAINTS: Complaint[] = [
       { id: "r3", official: true, body: "IT has logged the access-point drops. A firmware update is scheduled this week. We will post here when it is done.", at: "2026-12-10T11:05:00" },
       { id: "r4", official: false, body: "Still dropping today at 3 pm.", at: "2026-12-12T15:10:00" },
     ],
-    stored: stored(1239, 3),
   },
   {
     id: "c1231",
@@ -137,7 +86,6 @@ export const COMPLAINTS: Complaint[] = [
       { at: "2026-12-07T16:45:00", status: "resolved", note: "Compiler installed on all lab machines." },
     ],
     replies: [{ id: "r5", official: true, body: "Installed on every machine in the lab as of Monday. Thank you for reporting it.", at: "2026-12-07T16:45:00" }],
-    stored: stored(1231, 2),
   },
   {
     id: "c1228",
@@ -154,7 +102,6 @@ export const COMPLAINTS: Complaint[] = [
       { at: "2026-12-04T10:00:00", status: "review" },
     ],
     replies: [],
-    stored: stored(1228, 2, false), // tampered row: shows the integrity failure state
   },
   {
     id: "c1220",
@@ -172,7 +119,6 @@ export const COMPLAINTS: Complaint[] = [
       { at: "2026-12-02T09:00:00", status: "review", note: "Escalated to campus security." },
     ],
     replies: [{ id: "r6", official: true, body: "Campus security has been informed and is reviewing patrol coverage for that walkway.", at: "2026-12-02T09:00:00" }],
-    stored: stored(1220, 3),
   },
   {
     id: "c1214",
@@ -186,7 +132,6 @@ export const COMPLAINTS: Complaint[] = [
     mine: false,
     timeline: [{ at: "2026-11-28T18:40:00", status: "submitted" }],
     replies: [],
-    stored: stored(1214, 2),
   },
   {
     id: "c1203",
@@ -204,8 +149,5 @@ export const COMPLAINTS: Complaint[] = [
       { at: "2026-11-25T15:30:00", status: "rejected", note: "Individual cases are handled by the office directly." },
     ],
     replies: [{ id: "r7", official: true, body: "Individual applications cannot be resolved here. Please contact the office with your application number.", at: "2026-11-25T15:30:00" }],
-    stored: stored(1203, 1),
   },
 ];
-
-export const getComplaint = (id: string) => COMPLAINTS.find((c) => c.id === id);

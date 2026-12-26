@@ -2,13 +2,10 @@
 // who wrote what lives in src/auth/author.ts.
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { meTooTag, reportTag, signAuthor, wroteIt, type Reader } from "@/auth/author";
-import { CHUNK } from "@/crypto/elgamal";
-import { hex, unb64 } from "@/crypto/bytes";
 import { db } from "@/db";
 import { complaints, meToo, replies, statusEvents, users } from "@/db/schema";
 import { open, write } from "@/db/sealed";
-import { keyring, type Keyring } from "@/kms/keys";
-import type { StoredRecord } from "@/mock/data";
+import { keyring } from "@/kms/keys";
 import { STATUS_LABEL, boardName, type BoardSlug, type ReportReason, type Status } from "./boards.ts";
 import { rankSimilar } from "./similar.ts";
 import { shortAgo } from "./time.ts";
@@ -21,7 +18,8 @@ export type Post = {
   id: number;
   board: BoardSlug;
   title: string;
-  body: string; // empty when the integrity check fails
+  body: string; // empty when damaged
+  damaged: boolean; // failed its integrity check, so the content is withheld
   status: Status;
   timeline: TimelineEvent[];
   ago: string;
@@ -34,7 +32,6 @@ export type Post = {
   hidden: boolean; // by an admin: only admins and the author still see it
   hiddenAt: string | null;
   hiddenReason: string | null;
-  stored: StoredRecord;
 };
 export type ReplyNode = { id: number; official: boolean; hidden: boolean; damaged: boolean; body: string; ago: string; replies: ReplyNode[] };
 export type Sort = "hot" | "new" | "resolved";
@@ -48,17 +45,6 @@ const select = () => db().select({
   c: complaints, meToos,
   replyCount: sql<number>`(select count(*)::int from replies r where r.complaint_id = complaints.id)`,
 }).from(complaints).$dynamic();
-
-// What the database really holds for this complaint, for the Vault inspector.
-function storedRecord(k: Keyring, c: typeof complaints.$inferSelect, macValid: boolean): StoredRecord {
-  const data = unb64(c.body.slice(c.body.indexOf(".") + 1));
-  const key = k.about("content", c.body);
-  return {
-    table: "complaints", algorithm: "EC-ElGamal · P-256", keyVersion: key?.version ?? 0, keyFingerprint: key?.fingerprint ?? "unknown",
-    chunks: Array.from({ length: Math.ceil(data.length / CHUNK) }, (_, i) => hex(data.subarray(i * CHUNK, (i + 1) * CHUNK))),
-    mac: hex(unb64(c.mac.slice(c.mac.indexOf(".") + 1))), macValid,
-  };
-}
 
 async function toPosts(me: Reader, rows: Awaited<ReturnType<typeof select>>): Promise<Post[]> {
   if (!rows.length) return [];
@@ -76,12 +62,11 @@ async function toPosts(me: Reader, rows: Awaited<ReturnType<typeof select>>): Pr
     const good = plain !== null && history.every((e) => e !== null);
     const wrote = wroteIt(me, c.authorTag);
     return {
-      id: c.id, board: c.board, title: good ? plain.title : "This complaint failed its integrity check", body: good ? plain.body : "", status: c.status,
+      id: c.id, board: c.board, title: good ? plain.title : "This complaint failed its integrity check", body: good ? plain.body : "", damaged: !good, status: c.status,
       timeline: history.flatMap((e) => (e ? [{ at: e.at.toISOString(), status: e.status, note: e.note }] : [])),
       ago: shortAgo(c.createdAt, now), edited: c.editedAt !== null, meToo: meToos - (on.has(c.id) ? 1 : 0), meTooOn: on.has(c.id), replyCount,
       editable: wrote && c.status === "submitted" && good && !c.hiddenAt, reportable: !wrote,
       hidden: c.hiddenAt !== null, hiddenAt: c.hiddenAt?.toISOString() ?? null, hiddenReason: good ? plain.hiddenReason : null,
-      stored: storedRecord(k, c, good),
     };
   });
 }

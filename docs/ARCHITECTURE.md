@@ -85,7 +85,8 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 
 ## 7. Demo ideas
 
-1. Open a row in the database: only ciphertext. Open the same record in the Vault inspector.
+1. Open a row in the database: only ciphertext. Open the same complaint on the site: readable text.
+   (The site itself no longer shows stored records. The Vault inspector was removed 2026-12-26.)
 2. Change one row by hand, wait for a reload: the post is withheld. Sample #1228 is already like that.
 3. Set your own `role` to `admin` in the database: the account stops working.
 4. Rotate a key and watch the version and ciphertext change while the text stays.

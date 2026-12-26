@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import type { Reader } from "@/auth/author";
-import { auditLog, keys, reports } from "@/db/schema";
+import { auditLog, complaints, keys, reports } from "@/db/schema";
 import { open } from "@/db/sealed";
 import { keyring } from "@/kms/keys";
 import { ME } from "@/mock/data";
@@ -129,11 +130,13 @@ test("users can be disabled and promoted, but never by themselves, and no posts 
 
 describe("keys", () => {
   test("rotating moves every readable row to the new key and keeps the text", async () => {
-    const before = await c.getPost(me, 1247);
+    const row = async () => (await db.select().from(complaints).where(eq(complaints.id, 1247)))[0];
+    const before = await c.getPost(me, 1247), old = await row();
     expect(await a.rotate(admin, "content")).toMatchObject({ stuck: 1 }); // #1228 was tampered with, so it is never re-encrypted
     const after = await c.getPost(me, 1247);
-    expect(after).toMatchObject({ title: before!.title, body: before!.body, stored: { keyVersion: 2, macValid: true } });
-    expect(after!.stored.chunks).not.toEqual(before!.stored.chunks);
+    expect(after).toMatchObject({ title: before!.title, body: before!.body, damaged: false });
+    expect(old.body).toMatch(/^v1\./);
+    expect((await row()).body).toMatch(/^v2\./);
     const content = (await a.getKeys()).find((k) => k.purpose === "content")!;
     expect(content.waiting).toBe(1);
     expect(content.versions.map((v) => [v.version, v.status])).toEqual([[2, "active"], [1, "retiring"]]); // still needed, so not retired

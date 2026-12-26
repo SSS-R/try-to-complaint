@@ -6,10 +6,10 @@ export const metadata: Metadata = {
   description: "Anonymous complaints for BRACU students, sealed with asymmetric encryption.",
 };
 
-// Each design direction (/a, /b, /c, /d) owns its fonts and theme in its own layout.
+// Fonts and theme are in src/app/d/layout.tsx.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className="h-full">
       <body className="min-h-full">{children}</body>
     </html>
   );
