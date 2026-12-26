@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { authorKey, type Reader } from "./author";
 import { COOKIE, LIVE } from "./cookie";
-import { LONGEST, readSession, startSession, type Stage } from "./sessions";
+import { LONGEST, readSession, startSession } from "./sessions";
 
 export const sessionToken = async () => (await cookies()).get(COOKIE)?.value ?? "";
 export const currentSession = cache(async () => {
@@ -13,9 +13,12 @@ export const currentSession = cache(async () => {
   return readSession(token);
 });
 
-export async function signIn(userId: number, stage: Stage, author: Uint8Array, replaces?: number) {
-  const token = await startSession(userId, stage, author, replaces);
+// False when the sign-in was called off meanwhile, see startSession.
+export async function signIn(...of: Parameters<typeof startSession>) {
+  const token = await startSession(...of);
+  if (!token) return false;
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: LIVE, sameSite: "lax", path: "/", maxAge: LONGEST / 1000 });
+  return true;
 }
 export const dropCookie = async () => { (await cookies()).delete({ name: COOKIE, path: "/", secure: LIVE }); };
 

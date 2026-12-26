@@ -5,10 +5,10 @@ import { random } from "../crypto/drbg.ts";
 import { sha256 } from "../crypto/sha256.ts";
 import { db } from "../db/index.ts";
 import { sessions, users } from "../db/schema.ts";
-import { open } from "../db/sealed.ts";
+import { intact, open, write } from "../db/sealed.ts";
 import { keyring } from "../kms/keys.ts";
 import { lockAuthor, unlockAuthor } from "./author.ts";
-import type { User } from "./accounts.ts";
+import { endSessions, type User } from "./accounts.ts";
 
 export type Stage = "setup" | "code" | "full"; // password only: authenticator app not set up / code still needed / signed in
 export type Session = { id: number; stage: Stage; user: User; author: Uint8Array };
@@ -21,17 +21,21 @@ const HALFWAY = 10 * MINUTE; // to finish the second step
 const hashOf = (token: string) => b64(sha256(unb64(token)));
 
 // `replaces` = the session this one takes over from: every step up gets a brand new token.
-export async function startSession(userId: number, stage: Stage, author: Uint8Array, replaces?: number) {
+// `password` = the stored password the visitor was just checked against.
+// Null when the sign-in was called off meanwhile: signed out everywhere, password changed or account disabled.
+// Those lock the account's row before they end its sessions, and so does this, so neither can slip past the other.
+export async function startSession(userId: number, stage: Stage, author: Uint8Array, replaces?: number, password?: string) {
   const token = random(32);
-  await db().transaction(async (tx) => {
+  return write(async (w) => {
+    const user = await w.lock("users", userId);
+    if (!user || user.disabledAt || (password !== undefined && user.password !== password)) return null;
     const now = Date.now();
-    await tx.delete(sessions).where(or(
-      lt(sessions.seenAt, new Date(now - IDLE)), lt(sessions.createdAt, new Date(now - LONGEST)),
-      replaces === undefined ? undefined : eq(sessions.id, replaces),
-    ));
-    await tx.insert(sessions).values({ tokenHash: b64(sha256(token)), userId, stage, authorSecret: lockAuthor(author, token), createdAt: new Date(now), seenAt: new Date(now) });
+    await w.tx.delete(sessions).where(or(lt(sessions.seenAt, new Date(now - IDLE)), lt(sessions.createdAt, new Date(now - LONGEST))));
+    const old = replaces === undefined ? [] : await w.tx.delete(sessions).where(eq(sessions.id, replaces)).returning({ id: sessions.id });
+    if (stage === "full" && replaces !== undefined && !old.length) return null;
+    await w.add("sessions", { tokenHash: b64(sha256(token)), userId, stage, authorSecret: lockAuthor(author, token), createdAt: new Date(now), seenAt: new Date(now) });
+    return b64(token);
   });
-  return b64(token);
 }
 
 export async function readSession(token: string, now = Date.now()): Promise<Session | null> {
@@ -40,7 +44,7 @@ export async function readSession(token: string, now = Date.now()): Promise<Sess
     keyring(),
     db().select({ s: sessions, u: users }).from(sessions).innerJoin(users, eq(users.id, sessions.userId)).where(eq(sessions.tokenHash, hashOf(token))),
   ]);
-  if (!row) return null;
+  if (!row || !intact(k, "sessions", row.s)) return null;
   const { s, u } = row;
   const user = open(k, "users", u);
   const age = now - s.createdAt.getTime(), idle = now - s.seenAt.getTime();
@@ -52,9 +56,10 @@ export async function readSession(token: string, now = Date.now()): Promise<Sess
 export async function endSession(token: string) {
   await db().delete(sessions).where(eq(sessions.tokenHash, hashOf(token)));
 }
-export async function endAll(userId: number) {
-  await db().delete(sessions).where(eq(sessions.userId, userId));
-}
+export const endAll = (userId: number) => write(async (w) => {
+  await w.lock("users", userId);
+  await endSessions(w, userId);
+});
 export async function countOthers(userId: number, id: number) {
   return (await db().select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, userId), eq(sessions.stage, "full"), sql`${sessions.id} <> ${id}`))).length;
 }

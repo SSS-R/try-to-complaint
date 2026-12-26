@@ -12,6 +12,7 @@ const DAY = 24 * 60 * 60_000;
 export const MIN_AGE = 3 * DAY;
 const OPEN_FOR = 7 * DAY;
 const GONE = "That vote is closed, or something about the account changed. Reload to see the current state.";
+const HOLD = "Votes are on hold: an account record looks damaged, so the count can't be trusted. Nothing was changed.";
 const about = (kind: Kind) => (kind === "add" ? "making them an admin" : "removing them as admin");
 
 type Kind = Row<"motions">["kind"];
@@ -27,9 +28,11 @@ export function blocker(u: Row<"users">, now = Date.now()) {
   return from > now ? `Too new. Can be suggested from ${shortDate(new Date(from))}.` : null;
 }
 
-// Rows that fail their integrity check don't count: not as an admin, not as a vote.
-export async function activeAdmins(tx: Reads, k: Keyring) {
-  return (await tx.select().from(users).where(eq(users.role, "admin")).orderBy(asc(users.id))).filter((u) => active(u) && intact(k, "users", u));
+// Who may vote. A row that fails its integrity check doesn't count as an admin, but it may have been one, so while there is
+// any (`damaged`) nothing can pass. Otherwise damaging the others' rows would leave one admin to decide alone.
+export async function roster(tx: Reads, k: Keyring) {
+  const rows = await tx.select().from(users).orderBy(asc(users.id)), good = rows.filter((u) => intact(k, "users", u));
+  return { admins: good.filter(active), damaged: good.length < rows.length };
 }
 async function openMotions(tx: Reads, k: Keyring) {
   return (await tx.select().from(motions).where(and(isNull(motions.outcome), gt(motions.closesAt, new Date()))).orderBy(asc(motions.id))).filter((m) => intact(k, "motions", m));
@@ -46,7 +49,9 @@ const inTurn = <T>(fn: (w: Writer) => Promise<T>) => write(async (w) => {
 
 // Carries out a vote that has all its yeses. A removal leaves fewer people to wait for, so it then looks again.
 async function settle(w: Writer): Promise<void> {
-  const admins = (await activeAdmins(w.tx, w.k)).map((u) => u.id);
+  const { admins: all, damaged } = await roster(w.tx, w.k);
+  if (damaged) return;
+  const admins = all.map((u) => u.id);
   for (const m of await openMotions(w.tx, w.k)) {
     const add = m.kind === "add";
     const voters = admins.filter((id) => id !== m.userId);
@@ -65,9 +70,10 @@ async function settle(w: Writer): Promise<void> {
 // Starts a vote. The admin who suggests it has said yes by doing so.
 export function suggest(admin: number, userId: number, kind: Kind) {
   return inTurn(async (w) => {
-    const admins = await activeAdmins(w.tx, w.k);
+    const { admins, damaged } = await roster(w.tx, w.k);
     const u = await w.lock("users", userId);
     if (!u || admin === userId || !admins.some((a) => a.id === admin)) return GONE;
+    if (damaged) return HOLD;
     if (kind === "remove" && !active(u)) return GONE;
     if (kind === "remove" && admins.length < 3) return "Removing an admin takes a yes from at least two others.";
     const no = kind === "add" ? blocker(u) : null;
@@ -84,7 +90,9 @@ export function suggest(admin: number, userId: number, kind: Kind) {
 export function castVote(admin: number, motionId: number, yes: boolean) {
   return inTurn(async (w) => {
     const m = (await openMotions(w.tx, w.k)).find((x) => x.id === motionId);
-    if (!m || admin === m.userId || !(await activeAdmins(w.tx, w.k)).some((a) => a.id === admin)) return GONE;
+    const { admins, damaged } = await roster(w.tx, w.k);
+    if (!m || admin === m.userId || !admins.some((a) => a.id === admin)) return GONE;
+    if (yes && damaged) return HOLD; // a no still counts: it only stops things
     if (yes && m.kind === "add" && !m.acceptedAt) return "They haven't accepted yet.";
     const mine = (await ballots(w.tx, w.k, motionId)).find((v) => v.adminId === admin);
     if (mine && yes) return null;
@@ -101,6 +109,7 @@ export function answerOffer(userId: number, accept: boolean) {
   return inTurn(async (w) => {
     const m = (await openMotions(w.tx, w.k)).find((x) => x.userId === userId && x.kind === "add");
     if (!m || (accept && m.acceptedAt)) return GONE;
+    if (accept && (await roster(w.tx, w.k)).damaged) return HOLD;
     // The week starts again, so a late answer leaves the admins their full time.
     await w.change("motions", m.id, accept ? { acceptedAt: new Date(), closesAt: new Date(Date.now() + OPEN_FOR) } : { outcome: "declined" });
     await w.add("auditLog", { adminId: userId, action: "answer", detail: accept ? "Yes" : "No" });
@@ -121,7 +130,7 @@ export async function getOpenVotes(admin: number): Promise<OpenVote[]> {
   const k = await keyring();
   const list = await openMotions(db(), k);
   if (!list.length) return [];
-  const admins = await activeAdmins(db(), k);
+  const { admins, damaged } = await roster(db(), k);
   const name = (u: Row<"users">) => open(k, "users", u)!.username;
   return (await Promise.all(list.map(async (m): Promise<OpenVote | null> => {
     const [[target], cast] = await Promise.all([db().select().from(users).where(eq(users.id, m.userId)), ballots(db(), k, m.id)]);
@@ -131,7 +140,7 @@ export async function getOpenVotes(admin: number): Promise<OpenVote[]> {
     const accepted = m.kind === "remove" || m.acceptedAt !== null;
     return {
       id: m.id, userId: m.userId, kind: m.kind, username: name(target), accepted, closes: shortDate(m.closesAt),
-      yes: voters.filter((a) => said.has(a.id)).map(name), waiting: voters.filter((a) => !said.has(a.id)).map(name),
+      yes: voters.filter((a) => said.has(a.id)).map(name), waiting: [...voters.filter((a) => !said.has(a.id)).map(name), ...(damaged ? ["an account that failed its integrity check"] : [])],
       mine: m.userId === admin ? "self" : said.has(admin) ? "yes" : accepted ? "ask" : "wait",
     };
   }))).filter((v) => v !== null);

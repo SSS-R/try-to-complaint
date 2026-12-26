@@ -119,6 +119,7 @@ export async function changePassword(user: User, current: string, next: string, 
     return true;
   });
 }
+// Lock or change the account's row first, see startSession.
 export const endSessions = (w: Writer, userId: number) => w.tx.delete(sessions).where(eq(sessions.userId, userId));
 
 // Counts a try. False once there have been more than `max` within `minutes`.

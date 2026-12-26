@@ -79,12 +79,15 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 - **Limits per 15 minutes:** 5 wrong passwords per person and network, 30 per person, 200 per network, 5 wrong codes.
 - **Sessions:** a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-session` over https). The database holds only its
   SHA-256. Ends after 30 idle minutes or 12 hours. New token at every step. Changing the password signs out other devices.
+  The row has a MAC, so nobody can point a session at an admin or skip the code by editing it. A sign-in that is halfway ends too when
+  the person signs out everywhere, changes the password or is disabled.
 - **Roles:** `student` and `admin`. Every page and action calls `currentUser`, `requireStudent` or `requireAdmin`; hiding a button is not
   the check. Others get "not found" on admin pages. `src/proxy.ts` only redirects early.
 - **Becoming an admin** (`src/domain/votes.ts`): the account is at least 3 days old with its authenticator set up, an admin suggests it, the
   person accepts, and then every active admin says yes. One no ends it, and it closes after 7 days. Age and state are checked again at
   the last vote. Removing an admin needs a yes from all the others, at least two. Admins can't be disabled, and enabling an old disabled
-  admin gives back a student. Votes have a MAC, so one written into the database doesn't count.
+  admin gives back a student. Votes have a MAC, so one written into the database doesn't count. While any account row fails its check,
+  nothing can pass: a damaged row may have been an admin who would say no.
 - **The first admin:** `npm run make-admin`, which refuses while there is an active admin. Whoever has the database password and the
   master key can still get around all of this.
 - **Headers:** content security policy, HSTS, no framing (`next.config.ts`). Scripts may be inline because Next.js puts its own into
@@ -100,7 +103,15 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 
 ## 8. Before real students use it
 
-- `noah`: pending security updates, nightly backups to another disk, a separate live database, its own hostname with https.
+Going live is planned for the semester break, after the demo and finals. Plan as of 2026-12-26, nothing set up yet:
+
+- **Site** on Vercel and **database** on Neon, both in Singapore. **Domain** on Cloudflare, a subdomain set to "DNS only". **Email codes** through
+  Resend, or Cloudflare Email Sending if its paid plan is there anyway.
+- **Backup** of Neon to `noah` with `pg_dump` on a timer, over the direct connection. No live replication: it keeps Neon awake all month and
+  would use up the free hours. `noah` is a copy to restore from, not a second live database.
+- **When Neon's free hours run short:** move to its pay-as-you-go plan and set a spending limit.
+- A new, empty database with a new `MASTER_KEY`. Never the sample accounts, their password is in this repo.
+- `noah` itself: pending security updates.
 - A copy of the live `MASTER_KEY` somewhere safe and separate from the backups.
 - Proof that the email is real (an emailed code). Today only its ending is checked.
 - The reverse proxy must set `X-Forwarded-For` itself, because the sign-in limits use its last address.

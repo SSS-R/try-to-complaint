@@ -53,6 +53,7 @@ export const sessions = pgTable("sessions", {
   authorSecret: text("author_secret").notNull(), // EC, opens only with a key made from the token
   createdAt: at("created_at").notNull().defaultNow(),
   seenAt: at("seen_at").notNull().defaultNow(),
+  mac: mac(), // so nobody can point a session at someone else or skip the code by editing the row
 }, (t) => [index().on(t.userId)]);
 
 // Failed sign-ins. The key is an HMAC of the username or address, so this table names nobody.
