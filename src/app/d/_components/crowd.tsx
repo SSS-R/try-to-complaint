@@ -14,12 +14,13 @@ export function Crowd() {
         return (
           <svg key={r} viewBox={`0 0 ${W} 400`} preserveAspectRatio="xMidYMax slice" style={{ "--row": r } as React.CSSProperties}>
             {r === 0 && <defs><path id="d-person" d="M0-86a25 25 0 0 1 25 25c0 11-5 20-13 25v5C35-26 48-10 48 18v150h-96V18c0-28 13-44 36-49v-5c-8-5-13-14-13-25a25 25 0 0 1 25-25Z" /></defs>}
-            {Array.from({ length: places }, (_, i) => {
+            {Array.from({ length: places }, (_, n) => {
+              const i = front ? (you + 1 + n) % places : n; // the visitor is drawn last, so nobody covers their outline
               const dx = i === you ? 0 : ((i * 37 + r * 17) % 9) - 4, dy = i === you ? 0 : ((i * 23 + r * 11) % 13) - 6;
               const x = MID + (i - Math.floor(places / 2) + (r % 2 ? 0 : 0.5)) * gap + dx;
               return <use key={i} href="#d-person" className={i === you ? "d-you" : undefined} transform={`translate(${x.toFixed(1)} ${BASE[r] + dy}) scale(${(gap / 94).toFixed(3)})`} />;
             })}
-            {front && <text x={MID} y={BASE[r] + 42}>You</text>}
+            {front && <text x={MID} y={BASE[r] + 30}>You</text>}
           </svg>
         );
       })}
