@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { currentSession } from "@/auth/current-user";
 import { Loading, PlainPage } from "../_components/plain-page";
 import { CodeForm, PasswordForm } from "./sign-in-form";
@@ -15,5 +15,5 @@ async function Step() {
   const s = await currentSession();
   if (s?.stage === "full") redirect("/d/home");
   if (s?.stage === "setup") redirect("/d/setup");
-  return s ? <CodeForm key={s.id} /> : <PasswordForm />;
+  return <ViewTransition key={s ? "code" : "password"} enter="step" exit="step" default="none">{s ? <CodeForm key={s.id} /> : <PasswordForm />}</ViewTransition>;
 }

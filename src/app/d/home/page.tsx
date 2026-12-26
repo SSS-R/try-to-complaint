@@ -25,7 +25,7 @@ export default async function Home(props: PageProps<"/d/home">) {
   const posts = found.slice(0, n);
 
   const nav: Nav | undefined = board || q ? undefined : mine ? "mine" : sort === "resolved" ? "resolved" : one(sp.sort) === "hot" ? "popular" : "home";
-  const heading = q ? `Results for "${q}"` : mine ? "My complaints" : board ? boardName(board) : "Home";
+  const heading = q ? `Results for “${q}”` : mine ? "My complaints" : board ? boardName(board) : "Home";
 
   return (
     <Shell nav={nav} board={board} q={q}>
@@ -40,10 +40,10 @@ export default async function Home(props: PageProps<"/d/home">) {
       {posts.length ? (
         <div className="d-feed">
           {posts.map((c) => <PostCard key={c.id} c={c} plain={me.admin || c.hidden} />)}
-          {found.length > n && <Link href={homeHref({ board, sort, mine, q, n: n + PAGE })} scroll={false} className="d-btn d-btn-ghost d-more">Show more</Link>}
+          {found.length > n && <Link href={homeHref({ board, sort, mine, q, n: n + PAGE })} scroll={false} className="d-btn d-more">Show more</Link>}
         </div>
       ) : (
-        <div className="d-empty">
+        <div className="d-empty d-arrive">
           <ChatsCircle size={36} aria-hidden="true" />
           <h2 className="d-h2">{q ? "No complaints match your search" : mine ? "None of your complaints are here" : "No complaints here yet"}</h2>
           <p className="d-muted">{q ? "Try fewer words, or a complaint number." : "If something here bothers you, say it. Nobody will see your name."}</p>

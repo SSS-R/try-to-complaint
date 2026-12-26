@@ -1,13 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 import type { ReplyNode } from "@/domain/complaints";
 import { ShareButton } from "./controls";
 import { HideButton } from "./hide";
+import { Swap } from "./motion";
 import { ReplyForm } from "./reply-form";
 import { ReportDialog } from "./report";
-import { Avatar, OfficialFlair } from "./ui";
 import { countReplies, plural } from "./util";
 
 // Same as MAX_DEPTH in src/domain/complaints.ts, which enforces it. That file is server-only.
@@ -22,26 +21,17 @@ function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; dep
   const n = countReplies(kids);
   return (
     <li className="d-c" id={`r${r.id}`}>
-      <div className="d-c-rail">
-        <Avatar size={28} />
-        {kids.length > 0 && (
-          <button type="button" className="d-collapse" aria-expanded={open} aria-label={open ? "Collapse replies" : `Expand ${plural(n, "reply", "replies")}`} onClick={() => setOpen(!open)}>
-            {open ? <Minus size={12} weight="bold" aria-hidden="true" /> : <Plus size={12} weight="bold" aria-hidden="true" />}
-          </button>
-        )}
-        {open && kids.length > 0 && <span className="d-line" />}
-      </div>
-      <div className={`d-c-main${r.official ? " d-official" : ""}`}>
+      <div className={r.official ? "d-official" : undefined}>
         <div className="d-c-head">
-          <span className="d-anon">{r.official ? "Admin team" : "Anonymous student"}</span>
-          {r.official && <OfficialFlair />}
-          {r.hidden && admin && <span className="d-flair">Hidden</span>}
-          <span className="d-meta">· {r.ago}</span>
+          <strong>{r.official ? "Official response" : "Anonymous student"}</strong>
+          <span className="d-note">{r.ago}</span>
+          {r.hidden && admin && <span className="d-note">Hidden</span>}
         </div>
         <p className={r.body ? "d-c-body" : "d-muted"}>{r.body || (r.damaged ? "This reply failed its integrity check, so its text is withheld." : "This reply was hidden by an admin.")}</p>
         <div className="d-c-actions">
           {depth < DEEPEST && !closed && !r.hidden && <button type="button" className="d-tbtn" aria-expanded={replying} onClick={() => setReplying(!replying)}>Reply</button>}
           <ShareButton id={`${cid}#r${r.id}`} text />
+          {n > 0 && <button type="button" className="d-tbtn" aria-expanded={open} onClick={() => setOpen(!open)}><Swap text={`${open ? "Hide" : "Show"} ${plural(n, "reply", "replies")}`} /></button>}
           {admin && <HideButton cid={cid} replyId={r.id} hidden={r.hidden} className="d-tbtn" />}
           {!admin && !closed && !r.official && !r.hidden && (
             <>

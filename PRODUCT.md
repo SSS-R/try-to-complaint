@@ -33,9 +33,8 @@ anonymous, and can follow its status until it is resolved.
 
 ## Positioning
 
-The privacy is provable, not promised. Every record can be inspected as it is actually stored:
-ciphertext, key version and integrity check. No author can be revealed, by design, even by
-admins.
+No author can be revealed, by design, even by admins. The site says plainly how that works and what
+it can't hide. Stored records are not shown in the app (decided 2026-12-26).
 
 ## Operating Context
 
@@ -74,7 +73,7 @@ mock and must be labelled as such. Never invent usage numbers.
 ## Product Principles
 
 1. Anonymity is absolute. Nothing in the UI may hint at who wrote a complaint.
-2. Show, don't claim: security is demonstrated through what is actually stored.
+2. Explain, don't boast: security claims are plain, true and include their limits.
 3. A distressed student on a phone must be able to finish without confusion.
 4. Serious but humane: the product respects the problem without dramatising it.
 

@@ -100,11 +100,6 @@ export class Keyring {
     return k;
   }
   prefix(purpose: KeyPurpose) { return `v${this.active[purpose]}.`; }
-  // For showing a record as it is stored. A damaged one may hold anything, so this never throws.
-  about(purpose: KeyPurpose, sealed: string) {
-    const version = Number(/^v(\d+)\./.exec(sealed)?.[1]);
-    return this.rows.find((r) => r.purpose === purpose && r.version === version);
-  }
 
   encrypt(purpose: Cipher, value: string) {
     return this.prefix(purpose) + b64(this.key(purpose, this.active[purpose]).encrypt!(utf8(value)));

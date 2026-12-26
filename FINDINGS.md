@@ -5,7 +5,7 @@ One fact per row. Check here before testing or researching something again.
 | # | Finding | How we know | Version | Date |
 |---|---|---|---|---|
 | 1 | Naive pure-JS SHA-256 runs 1.2M compressions (about PBKDF2 × 600k iterations) in **~0.79 s**. | probe (scratch benchmark on Rafi's PC) | Node 24.15 | 2026-12-13 |
-| 2 | Naive pure-Python SHA-256 runs 20k compressions in ~1.9 s, so 1.2M would take **~115 s**. From-scratch PBKDF2 at a real iteration count is impractical in Python. | probe | Python 3.11 | 2026-12-13 |
+| 2 | Naive pure-Python SHA-256 runs 20k compressions in ~1.9 s, so 1.2M would take **~115 s**. From-scratch PBKDF2 at a real iteration count is too slow in Python. | probe | Python 3.11 | 2026-12-13 |
 | 3 | JS `BigInt` square-and-multiply modpow: **~9 ms** for 2048-bit, **~1.5 ms** for 1024-bit (a CRT half or one Miller–Rabin round). RSA in pure TS is fast enough. | probe | Node 24.15 | 2026-12-13 |
 | 4 | Python's built-in `pow(b, e, m)` at 2048-bit: ~13 ms. No advantage over JS BigInt. | probe | Python 3.11 | 2026-12-13 |
 | 5 | No public JS project combines EC-ElGamal with Koblitz encoding. `js-ecutils` has Koblitz encoding (used for ECDH / Massey–Omura), and ECPack.wl (Mathematica) documents EC-ElGamal + Koblitz math. We write our own. | web search | n/a | 2026-12-13 |
@@ -25,3 +25,8 @@ One fact per row. Check here before testing or researching something again.
 | 19 | A stale `tsconfig.tsbuildinfo` keeps reporting "target lower than ES2020" after the target is raised. Emptying it to `{}` fixes it. | live | TypeScript | 2026-12-24 |
 | 20 | With `cacheComponents`, reading the clock after `cookies()` still fails in dev ("unstable value Date.now()"), and `next build` does not catch it. `await io()` from `next/cache` before the read fixes it. | live | Next 16.5.3 | 2026-12-24 |
 | 21 | Rotating the content key over the sample data on `noah` (Tailscale) takes ~2 s. | live | n/a | 2026-12-24 |
+| 22 | One test in `src/auth` or `src/crypto` failed once on 2026-12-26 (its name was not captured) and has not failed again: 13 more account runs, 17 more crypto runs, and every crypto test repeated 60 times. Cause unknown. If it returns, keep the full output. | live | Vitest 5.1.2 | 2026-12-26 |
+| 23 | `<ViewTransition>` from `react` works here with no config. Links and server actions trigger it; the browser's Back button does not. Focus set in an effect lands only after the slide has ended. | live | Next 16.5.3, React 19 | 2026-12-26 |
+| 24 | `<ViewTransition enter exit>` on a page plays only when no element of that page wraps it. Inside `<main>` it silently did nothing between `/d/sign-in` and `/d/sign-up`; around `<main>` it works. | live | Next 16.5.3, React 19 | 2026-12-26 |
+| 25 | Next.js keeps earlier pages alive, and coming back runs their effects again. An effect that shows a toast or shakes a field has to remember the last form result it handled (`useAfter` in `motion.tsx`). | docs + live | Next 16.5.3, React 19 | 2026-12-26 |
+| 26 | Mounting the Create menu on the first tap cost one 42 ms frame. Mounting it on `pointerdown`, before the click, brought the slowest frame to 7 ms (dev server, development PC). | live | Next 16.5.3 | 2026-12-26 |

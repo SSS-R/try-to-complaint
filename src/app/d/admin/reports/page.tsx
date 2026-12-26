@@ -17,14 +17,12 @@ export default async function Reports() {
       {open.length ? (
         <ul className="d-stack">
           {open.map((t) => (
-            <li key={where(t)} className="d-panel">
-              <p className="d-note">{t.replyId ? "Reply on" : "Complaint"} #{t.complaintId} · first reported {t.ago === "now" ? "just now" : `${t.ago} ago`}</p>
-              <div className="d-inset">
-                <Link href={where(t)} className="d-lnk">{t.title}</Link>
-                <p className="d-excerpt">{t.body}</p>
-              </div>
-              <p className="d-tags">{REPORT_REASONS.filter((r) => t.reasons[r]).map((r) => <span key={r} className="d-flair">{REASON_LABEL[r]}, {t.reasons[r]}</span>)}</p>
-              {t.notes.map((n, i) => <p key={i} className="d-muted">&quot;{n}&quot;</p>)}
+            <li key={where(t)} className="d-fill d-panel">
+              <div><Link href={where(t)} className="d-lnk">{t.title}</Link></div>
+              <p className="d-excerpt">{t.body}</p>
+              <p className="d-note">{t.replyId ? "Reply on" : "Complaint"} #{t.complaintId}, first reported {t.ago === "now" ? "just now" : `${t.ago} ago`}</p>
+              <p>{REPORT_REASONS.filter((r) => t.reasons[r]).map((r) => `${REASON_LABEL[r]} (${t.reasons[r]})`).join(", ")}</p>
+              {t.notes.map((n, i) => <p key={i} className="d-quote">{n}</p>)}
               <div className="d-row">
                 <HideButton cid={t.complaintId} replyId={t.replyId} hidden={false} className="d-btn d-btn-primary d-btn-sm" />
                 <RunButton label="Dismiss reports" run={dismiss.bind(null, t.complaintId, t.replyId)} />
@@ -35,12 +33,12 @@ export default async function Reports() {
       ) : <Empty title="No open reports" text="When a student reports a complaint or a reply, it shows up here." />}
       {hidden.length > 0 && (
         <section aria-labelledby="hid-h">
-          <h2 id="hid-h" className="d-ph2 d-rp-h">Hidden now</h2>
+          <h2 id="hid-h" className="d-ph2" style={{ padding: "28px 0 10px" }}>Hidden now</h2>
           <ul className="d-stack">
             {hidden.map((t) => (
-              <li key={where(t)} className="d-panel">
-                <p className="d-note">{t.replyId ? "Reply on" : "Complaint"} #{t.complaintId} · {t.ago}</p>
-                <Link href={where(t)} className="d-lnk">{t.title}</Link>
+              <li key={where(t)} className="d-fill d-panel">
+                <div><Link href={where(t)} className="d-lnk">{t.title}</Link></div>
+                <p className="d-note">{t.replyId ? "Reply on" : "Complaint"} #{t.complaintId}, hidden {t.ago === "now" ? "just now" : `${t.ago} ago`}</p>
                 {t.replyId && <p className="d-excerpt">{t.body}</p>}
                 {t.reason && <p className="d-muted">Reason: {t.reason}</p>}
                 <div className="d-row"><HideButton cid={t.complaintId} replyId={t.replyId} hidden /></div>

@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Flag } from "@phosphor-icons/react/dist/ssr";
 import { requireAdmin } from "@/auth/current-user";
 import { getQueue } from "@/domain/admin";
 import { BOARDS, STATUSES, STATUS_LABEL, boardName } from "@/domain/boards";
 import { parseStatus } from "@/domain/validate";
 import { AdminShell, Empty } from "../_components/admin-shell";
-import { BoardIcon, Flair } from "../_components/ui";
+import { StatusLine } from "../_components/ui";
 import { parseBoard, plural } from "../_components/util";
 
 const PAGE = 50;
@@ -32,24 +31,23 @@ export default async function Queue(props: PageProps<"/d/admin">) {
             {BOARDS.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
           </select>
         </label>
-        <button className="d-btn d-btn-ghost">Filter</button>
+        <button className="d-btn">Filter</button>
       </form>
       {rows.length ? (
         <ul className="d-stack">
           {rows.slice(0, PAGE).map((c) => (
             <li key={c.id}>
               <Link href={`/d/c/${c.id}`} className="d-note-row">
-                <BoardIcon slug={c.board} size={36} />
                 <span className="d-note-t">
                   <strong>{c.title}</strong>
-                  <span className="d-note">#{c.id} · {boardName(c.board)} · {c.ago}</span>
-                  <span className="d-tags">
-                    <Flair status={c.status} />
-                    {c.hidden && <span className="d-flair">Hidden</span>}
-                    {c.reports > 0 && <span className="d-flair"><Flag size={12} weight="fill" aria-hidden="true" />{plural(c.reports, "report", "reports")}</span>}
+                  <span className="d-note d-facts-line">
+                    <span>{boardName(c.board)}</span><span>{c.ago}</span><span>#{c.id}</span>
+                    {c.hidden && <span>Hidden</span>}
+                    {c.reports > 0 && <strong>{plural(c.reports, "report", "reports")}</strong>}
+                    <StatusLine status={c.status} />
                   </span>
                 </span>
-                <span className="d-q-n"><strong>{c.meToo}</strong><span className="d-note">Me too</span></span>
+                <span className="d-note">{c.meToo} Me too</span>
               </Link>
             </li>
           ))}

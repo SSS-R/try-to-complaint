@@ -160,7 +160,7 @@ describe("an attacker with the database", () => {
 
   test("cannot change text, status, dates or history without it showing, and an admin cannot re-sign it by accident", async () => {
     const me = await reader(ME.username), admin = await reader("sample_admin");
-    const damaged = async (id: number) => !(await getPost(me, id))!.stored.macValid;
+    const damaged = async (id: number) => (await getPost(me, id))!.damaged;
     const [a1239] = await db.select().from(complaints).where(eq(complaints.id, 1239));
     await db.update(complaints).set({ status: "resolved" }).where(eq(complaints.id, 1247));
     expect(await damaged(1247)).toBe(true);
@@ -177,7 +177,7 @@ describe("an attacker with the database", () => {
   test("cannot break the feed by writing rubbish into one post", async () => {
     const me = await reader(ME.username);
     await db.update(complaints).set({ body: "rubbish", title: "", mac: "" }).where(eq(complaints.id, 1239));
-    expect((await listPosts(me)).filter((p) => p.stored.macValid)).toHaveLength(5); // #1228 is damaged in the sample data
+    expect((await listPosts(me)).filter((p) => !p.damaged)).toHaveLength(5); // #1228 is damaged in the sample data
   });
 
   test("cannot slip in a key of their own", async () => {

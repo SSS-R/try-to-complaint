@@ -4,6 +4,8 @@ import { STATUSES, STATUS_LABEL, type Status } from "@/domain/boards";
 import { LIMITS } from "@/domain/validate";
 import { saveStatus } from "../admin/actions";
 import { HideButton } from "./hide";
+import { shake, Submit } from "./motion";
+import { toast } from "./toast";
 import { FAILED } from "./util";
 
 // On the complaint page, for admins only. The server checks the role again on every press.
@@ -17,8 +19,10 @@ export function AdminPanel({ id, status, hidden }: { id: number; status: Status;
     const f = new FormData(form);
     start(async () => {
       const error = await saveStatus(id, status, String(f.get("to")), String(f.get("note"))).catch(() => FAILED);
-      setMsg(error ?? "Status updated.");
-      if (!error) form.reset();
+      setMsg(error ?? "");
+      if (error) return shake(form.querySelector("textarea"));
+      toast("Status updated");
+      form.reset();
     });
   };
   return (
@@ -32,10 +36,10 @@ export function AdminPanel({ id, status, hidden }: { id: number; status: Status;
         <div className="d-field">
           <label className="d-label" htmlFor="note">Note</label>
           <textarea id="note" name="note" className="d-input d-short" maxLength={LIMITS.note} aria-describedby="note-h" />
-          <p id="note-h" className="d-help">Shown to everyone in the status history. Needed when you reject.</p>
+          <p id="note-h" className="d-help">Everyone can read it. Needed when you reject.</p>
         </div>
         <div className="d-row">
-          <button className="d-btn d-btn-primary" disabled={pending}>{pending ? "Saving" : "Save status"}</button>
+          <Submit pending={pending} busy="Saving">Save status</Submit>
           <span role="status" className="d-note">{msg}</span>
         </div>
       </form>

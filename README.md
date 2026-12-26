@@ -36,4 +36,4 @@ Starting with a **new, empty** database instead of the shared one:
 - `src/db/sealed.ts`: the only way into protected tables. Encrypts and signs on write, checks and decrypts on read.
 - `src/auth`: accounts, two-step sign-in, sessions, and proof of who wrote a post.
 - `src/domain`: complaints and admin rules.
-- `src/app/d`: the site. `/a`, `/b` and `/c` are the design directions we did not pick.
+- `src/app/d`: the site. `/` shows its landing page.

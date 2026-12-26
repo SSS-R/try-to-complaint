@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { DotsThreeVertical, EyeSlash, Flag, PencilSimple, ShareFat, Trash } from "@phosphor-icons/react/dist/ssr";
+import { Check, DotsThreeVertical, EyeSlash, Flag, PencilSimple, ShareFat, Trash, X } from "@phosphor-icons/react/dist/ssr";
+import { still, Swap } from "./motion";
 import { ReportDialog } from "./report";
+import { toast } from "./toast";
+import { IconSwap } from "./ui";
 import { WithdrawDialog } from "./withdraw";
 
 // Next.js keeps the previous page hidden in the document, so look inside this page, never the whole document.
-// Drives the shell with data attributes on .d-app (collapsed sidebar, phone search row).
+// The phone search row is an attribute on this page; the collapsed sidebar sits on the layout, so it lasts from page to page.
 export function NavButton({ kind, className, label, children }: { kind: "menu" | "search"; className?: string; label: string; children?: ReactNode }) {
   function go(e: React.MouseEvent) {
-    const a = e.currentTarget.closest<HTMLElement>(".d-app");
+    const a = e.currentTarget.closest<HTMLElement>(kind === "menu" ? ".dir-d" : ".d-app");
     if (!a) return;
     if (kind === "menu") a.toggleAttribute("data-collapsed");
     else {
@@ -34,11 +37,29 @@ export function Segmented({ items, active, label = "Sort" }: { items: { key: str
 // The post menu: edit or withdraw your own open complaint, report someone else's, hide any post for this browser session.
 export function PostMenu({ id, hideable, editable, reportable }: { id: number; hideable?: boolean; editable?: boolean; reportable?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [used, setUsed] = useState(false); // the list joins the page on the first press, then stays so it can close smoothly
   const box = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const reporting = useRef<HTMLDialogElement>(null);
   const key = `ttc-hidden-${id}`;
   const hide = () => { const a = box.current?.closest("article"); if (a) a.hidden = true; };
+  // The post drops out of the feed, then the ones below close the gap.
+  const drop = async () => {
+    const a = box.current?.closest("article");
+    if (!a) return;
+    const quiet = still();
+    const below: Element[] = [];
+    for (let n = a.nextElementSibling; n; n = n.nextElementSibling) below.push(n);
+    const before = below.map((n) => n.getBoundingClientRect().top);
+    if (!quiet) await a.animate([{}, { transform: "translateY(36px) rotate(0.6deg)", opacity: 0, filter: "blur(5px)" }], { duration: 220, easing: "cubic-bezier(0.55, 0, 0.9, 0.5)" }).finished.catch(() => {});
+    a.hidden = true;
+    if (!quiet) below.forEach((n, i) => n.animate([{ transform: `translateY(${before[i] - n.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.77, 0, 0.175, 1)" }));
+    toast("Post hidden", () => {
+      sessionStorage.removeItem(key);
+      a.hidden = false;
+      if (!still()) a.animate([{ transform: "translateY(-12px)", opacity: 0, filter: "blur(4px)" }, {}], { duration: 280, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    });
+  };
   useEffect(() => { if (hideable && sessionStorage.getItem(key)) hide(); }, [hideable, key]);
   useEffect(() => {
     if (!open) return;
@@ -51,11 +72,11 @@ export function PostMenu({ id, hideable, editable, reportable }: { id: number; h
   if (!hideable && !editable && !reportable) return null;
   return (
     <span className="d-menu" ref={box}>
-      <button type="button" className="d-iconbtn" aria-label="More options" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <DotsThreeVertical size={20} weight="bold" aria-hidden="true" />
+      <button type="button" className="d-iconbtn" aria-label={open ? "Close options" : "More options"} aria-haspopup="menu" aria-expanded={open} onClick={() => { setUsed(true); setOpen(!open); }}>
+        <IconSwap><DotsThreeVertical size={20} weight="bold" /><X size={20} /></IconSwap>
       </button>
-      {open && (
-        <div className="d-menu-list" role="menu">
+      {used && (
+        <div className="d-menu-list" role="menu" data-open={open || undefined}>
           {editable && (
             <>
               <Link href={`/d/c/${id}/edit`} role="menuitem" onClick={() => setOpen(false)}><PencilSimple size={18} aria-hidden="true" />Edit</Link>
@@ -70,7 +91,7 @@ export function PostMenu({ id, hideable, editable, reportable }: { id: number; h
             </button>
           )}
           {hideable && (
-            <button type="button" role="menuitem" onClick={() => { sessionStorage.setItem(key, "1"); hide(); }}>
+            <button type="button" role="menuitem" onClick={() => { sessionStorage.setItem(key, "1"); setOpen(false); drop(); }}>
               <EyeSlash size={18} aria-hidden="true" />Hide this post
             </button>
           )}
@@ -87,13 +108,49 @@ export function ShareButton({ id, text }: { id: number | string; text?: boolean 
   return (
     <button
       type="button"
-      className={text ? "d-tbtn" : "d-btn-sq d-sqicon"}
+      className={text ? "d-tbtn" : "d-iconbtn"}
       aria-label={text ? undefined : "Share"}
-      onClick={() => navigator.clipboard?.writeText(`${location.origin}/d/c/${id}`).then(() => { setDone(true); setTimeout(() => setDone(false), 2000); })}
+      data-on={done || undefined}
+      onClick={() => navigator.clipboard?.writeText(`${location.origin}/d/c/${id}`).then(() => { setDone(true); setTimeout(() => setDone(false), 2000); }, () => toast("Your browser blocked copying the link"))}
     >
-      <ShareFat size={text ? 16 : 18} aria-hidden="true" />
-      {text && "Share"}
+      {text ? <Swap text={done ? "Copied" : "Share"} /> : <IconSwap><ShareFat size={18} /><Check size={18} weight="bold" /></IconSwap>}
       <span role="status" className="d-sr">{done ? "Link copied" : ""}</span>
     </button>
   );
+}
+
+// Names the icons of the collapsed sidebar. One tooltip for all of them: it appears in place, then travels from icon to icon.
+export function NavTip() {
+  const tip = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const t = tip.current!, side = t.parentElement!;
+    const hide = () => t.setAttribute("data-off", "");
+    const show = (e: Event) => {
+      const a = (e.target as Element).closest<HTMLElement>(".d-nav");
+      if (!a) return;
+      t.toggleAttribute("data-jump", t.hasAttribute("data-off") || e.type === "focusin");
+      t.textContent = a.textContent;
+      const box = a.getBoundingClientRect();
+      t.style.setProperty("--y", `${box.top - side.getBoundingClientRect().top + (box.height - t.offsetHeight) / 2}px`);
+      t.removeAttribute("data-off");
+    };
+    side.addEventListener("pointerover", show);
+    side.addEventListener("focusin", show);
+    side.addEventListener("pointerleave", hide);
+    side.addEventListener("focusout", hide);
+    side.addEventListener("click", hide);
+    return () => { side.removeEventListener("pointerover", show); side.removeEventListener("focusin", show); side.removeEventListener("pointerleave", hide); side.removeEventListener("focusout", hide); side.removeEventListener("click", hide); };
+  }, []);
+  return <span ref={tip} className="d-tip" data-off="" aria-hidden="true" />;
+}
+
+// Tells each row which edge the pointer crossed, so its fill can come and go that way.
+export function FillList({ children }: { children: ReactNode }) {
+  const edge = (e: React.PointerEvent) => {
+    const a = (e.target as Element).closest("a");
+    if (!a || a.contains(e.relatedTarget as Node | null)) return;
+    const box = a.getBoundingClientRect();
+    a.style.setProperty("--from", e.clientY < box.top + box.height / 2 ? "0%" : "100%");
+  };
+  return <ul className="d-blist" onPointerOver={edge} onPointerOut={edge}>{children}</ul>;
 }

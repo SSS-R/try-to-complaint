@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   poweredByHeader: false,
+  rewrites: async () => ({ beforeFiles: [{ source: "/", destination: "/d" }], afterFiles: [], fallback: [] }), // the landing page
   headers: async () => [{ source: "/:path*", headers: HEADERS }],
   partialPrefetching: true,
   turbopack: {

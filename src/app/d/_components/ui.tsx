@@ -1,9 +1,9 @@
 import Link from "next/link";
-import type { ComponentType } from "react";
+import { Suspense, ViewTransition, type ComponentType, type ReactNode } from "react";
 import type { IconProps } from "@phosphor-icons/react";
 import {
   Buildings, Bus, Check, Detective, ForkKnife, GraduationCap, MagnifyingGlass, Megaphone,
-  PaperPlaneTilt, Receipt, SealCheck, SealWarning, ShieldWarning, WifiHigh, X,
+  PaperPlaneTilt, Question, Receipt, Scroll, ShieldCheck, ShieldWarning, WifiHigh, X,
 } from "@phosphor-icons/react/dist/ssr";
 import { STATUS_LABEL, type BoardSlug, type Status } from "@/domain/boards";
 import type { Post } from "@/domain/complaints";
@@ -21,113 +21,86 @@ export const BOARD_META: Record<BoardSlug, { Icon: ComponentType<IconProps>; des
   "it-wifi": { Icon: WifiHigh, desc: "Wi-Fi, lab computers and online systems." },
 };
 
-// Neutral tile: the glyph tells boards apart, not a colour.
-export function BoardIcon({ slug, size = 28 }: { slug: BoardSlug; size?: number }) {
+export const ABOUT = [
+  { key: "rules", href: "/d/rules", label: "Rules", Icon: Scroll },
+  { key: "privacy", href: "/d/privacy", label: "Privacy", Icon: ShieldCheck },
+  { key: "anonymity", href: "/d/anonymity", label: "How anonymity works", Icon: Question },
+] as const;
+
+export function BoardIcon({ slug, size = 22 }: { slug: BoardSlug; size?: number }) {
   const { Icon } = BOARD_META[slug];
-  return (
-    <span className="d-bi" style={{ width: size, height: size }} aria-hidden="true">
-      <Icon size={Math.round(size * 0.62)} weight="fill" />
-    </span>
-  );
+  return <Icon size={size} className="d-bi" aria-hidden="true" />;
 }
 
 // One neutral avatar for everyone: per-user colours would hint at identity.
-export function Avatar({ size = 28, round }: { size?: number; round?: boolean }) {
-  return (
-    <span className={`d-avatar${round ? " d-avatar-me" : ""}`} style={{ width: size, height: size }} aria-hidden="true">
-      <Detective size={Math.round(size * 0.65)} weight="fill" />
-    </span>
-  );
+export function Avatar({ size = 28 }: { size?: number }) {
+  return <span className="d-avatar" style={{ width: size, height: size }} aria-hidden="true"><Detective size={Math.round(size * 0.65)} weight="fill" /></span>;
 }
 
-export function Flair({ status }: { status: Status }) {
+export function StatusLine({ status }: { status: Status }) {
   const Icon = STATUS_ICON[status];
-  return (
-    <span className="d-flair">
-      <Icon size={12} weight="bold" aria-hidden="true" />
-      {STATUS_LABEL[status]}
-    </span>
-  );
-}
-
-export function OfficialFlair() {
-  return (
-    <span className="d-flair d-flair-official">
-      <SealCheck size={12} weight="fill" aria-hidden="true" />
-      Official response
-    </span>
-  );
-}
-
-// Complaint number as a seal: red SealWarning when the integrity check fails.
-export function SealBadge({ plate, bad }: { plate: number; bad?: boolean }) {
-  const Icon = bad ? SealWarning : SealCheck;
-  return (
-    <span className="d-seal" data-bad={bad || undefined}>
-      <Icon size={16} weight="fill" aria-hidden="true" />
-      <span className="d-sr">{bad ? "Integrity check failed. Complaint number " : "Sealed. Complaint number "}</span>
-      <span className="d-mono" aria-hidden="true">#{plate}</span>
-    </span>
-  );
+  return <span className="d-status"><Icon size={16} weight="bold" aria-hidden="true" />{STATUS_LABEL[status]}</span>;
 }
 
 type TrackC = Pick<Post, "status" | "timeline">;
-const stepsOf = (c: TrackC): Status[] => ["submitted", "review", c.status === "rejected" ? "rejected" : "resolved"];
-const eventOf = (c: TrackC, s: Status) => [...c.timeline].reverse().find((e) => e.status === s);
 
-// Submitted -> Under review -> Resolved (or Rejected). Outlined icon = done, solid = current, hollow = not yet.
-// card/mini: one row with the current step in words. full: every step with its timeline note.
-export function StatusTrack({ c, variant = "card" }: { c: TrackC; variant?: "card" | "mini" | "full" }) {
-  const steps = stepsOf(c);
+// Submitted, Under review, Resolved (or Rejected), each with its date and the admin's note.
+export function StatusHistory({ c }: { c: TrackC }) {
+  const steps: Status[] = ["submitted", "review", c.status === "rejected" ? "rejected" : "resolved"];
   const cur = steps.indexOf(c.status);
-  const state = (i: number) => (i < cur ? "done" : i === cur ? "now" : "next");
-  const word = (i: number) => (i < cur ? "done" : i === cur ? "current step" : "not reached yet");
-
-  if (variant === "full") {
-    return (
-      <ol className="d-track d-track-full" aria-label="Status history">
-        {steps.map((s, i) => {
-          const Icon = STATUS_ICON[s];
-          const e = eventOf(c, s);
-          return (
-            <li key={s} data-state={state(i)}>
-              <span className="d-tn" aria-hidden="true">{i <= cur && <Icon size={12} weight="bold" />}</span>
-              <div className="d-tf">
-                <p className="d-tf-t">{STATUS_LABEL[s]}<span className="d-sr">, {word(i)}</span></p>
-                {e ? <p className="d-note">{shortDate(e.at)}</p> : <p className="d-note">Not yet</p>}
-                {e?.note && <p className="d-muted">{e.note}</p>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    );
-  }
-
-  const e = eventOf(c, c.status);
   return (
-    <div className={`d-track d-track-${variant}`}>
-      <ol className="d-track-row">
-        {steps.map((s, i) => {
-          const Icon = STATUS_ICON[s];
-          return (
-            <li key={s} data-state={state(i)} data-line={i < cur || undefined}>
-              <span className="d-tn" aria-hidden="true">{i <= cur && <Icon size={variant === "mini" ? 9 : 12} weight="bold" />}</span>
-              <span className="d-sr">{STATUS_LABEL[s]}, {word(i)}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="d-track-now">{STATUS_LABEL[c.status]}{e ? ` · ${shortDate(e.at)}` : ""}</p>
-    </div>
+    <ol className="d-track" aria-label="Status history">
+      {steps.map((s, i) => {
+        const Icon = STATUS_ICON[s], e = [...c.timeline].reverse().find((x) => x.status === s);
+        return (
+          <li key={s} data-state={i < cur ? "done" : i === cur ? "now" : "next"} aria-current={i === cur ? "step" : undefined}>
+            <Icon size={18} weight={i === cur ? "bold" : "regular"} aria-hidden="true" />
+            <strong>{STATUS_LABEL[s]}</strong>
+            <span className="d-note">{e ? shortDate(e.at) : "Not yet"}</span>
+            {e?.note && <p className="d-muted">{e.note}</p>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-export function Brand({ href = "/d" }: { href?: string }) {
+// Two icons in one place. The button around it says which one shows (aria-pressed, aria-expanded, data-on or a checked box).
+export const IconSwap = ({ children }: { children: [ReactNode, ReactNode] }) => <span className="d-isw" aria-hidden="true">{children}</span>;
+
+// A tick that draws itself. `Done` is the large one for something finished.
+export const Tick = () => <svg className="d-tick" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path pathLength="1" d="M5 12.5l5 5L19 7" /></svg>;
+export const Done = () => <span className="d-done" aria-hidden="true"><Tick /></span>;
+
+// For links that lead somewhere: a chevron that opens into an arrow when you point at the link.
+export const Go = () => <svg className="d-go" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 8h9.5" /><path d="M8 4l4 4" /><path d="M8 12l4-4" /></svg>;
+
+// A heading whose words arrive one after another.
+export const Words = ({ children }: { children: string }) => children.split(" ").map((w, i) => <span key={i}>{i > 0 && " "}<span className="d-word" style={{ "--k": i } as React.CSSProperties}>{w}</span></span>);
+
+// Grey shapes where the content will be, as [width, height, space above]. They stay invisible for the first moment, so a fast page never flashes them.
+export type Bars = [width: string, height: number, space?: number][];
+export const Skeleton = ({ bars, label }: { bars: Bars; label: string }) => (
+  <div className="d-skel" role="status">
+    <span className="d-sr">{label}</span>
+    {bars.map(([width, height, marginTop = 8], i) => <i key={i} style={{ width, height, marginTop }} />)}
+  </div>
+);
+const field: Bars = [["96px", 14, 22], ["100%", 46, 8]];
+export const FORM_BARS: Bars = [["220px", 28, 0], ["70%", 14, 14], ...field, ...field, ...field];
+
+// Waits with a skeleton, then lets the content sharpen into its place.
+export const Load = ({ bars, label, children }: { bars: Bars; label: string; children: ReactNode }) => (
+  <Suspense fallback={<ViewTransition exit="skel" default="none"><Skeleton bars={bars} label={label} /></ViewTransition>}>
+    <ViewTransition enter="show" default="none">{children}</ViewTransition>
+  </Suspense>
+);
+
+export function Brand({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="d-brand" aria-label="Try To Complaint">
-      <span className="d-glyph" aria-hidden="true"><Megaphone size={16} weight="fill" /></span>
-      <span className="d-brand-name">Try To Complaint</span>
+    <Link href={href} className="d-brand">
+      <Megaphone size={24} weight="fill" aria-hidden="true" />
+      Try To Complaint
     </Link>
   );
 }

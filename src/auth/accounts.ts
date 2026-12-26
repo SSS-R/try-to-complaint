@@ -1,13 +1,13 @@
 // Accounts and passwords.
 import { and, eq, lt, sql } from "drizzle-orm";
-import { b64, base32, equal, hex, unb64, utf8 } from "../crypto/bytes.ts";
+import { b64, base32, equal, unb64, utf8 } from "../crypto/bytes.ts";
 import { random } from "../crypto/drbg.ts";
 import { hmac } from "../crypto/hmac.ts";
 import { pbkdf2 } from "../crypto/pbkdf2.ts";
 import { matchTotp } from "../crypto/totp.ts";
 import { db } from "../db/index.ts";
 import { recoveryCodes, sessions, throttle, users } from "../db/schema.ts";
-import { intact, open, write, type Row, type Writer } from "../db/sealed.ts";
+import { open, write, type Row, type Writer } from "../db/sealed.ts";
 import { keyring, type Keyring } from "../kms/keys.ts";
 import { lockAuthor, newAuthorSecret, unlockAuthor } from "./author.ts";
 
@@ -134,16 +134,4 @@ export async function allow(what: string, max: number, minutes: number) {
 }
 export async function clearTries(what: string) {
   await db().delete(throttle).where(eq(throttle.key, (await keyring()).lookup(`throttle ${what}`)));
-}
-
-// The person's own row as the database holds it, for the Vault inspector on their profile.
-export async function profileRecord(userId: number) {
-  const k = await keyring();
-  const [u] = await db().select().from(users).where(eq(users.id, userId));
-  const raw = (s: string) => hex(unb64(s.slice(s.indexOf(".") + 1)));
-  const key = k.about("details", u.email);
-  return {
-    table: "users", algorithm: "RSA-OAEP · 2048", keyVersion: key?.version ?? 0, keyFingerprint: key?.fingerprint ?? "unknown",
-    chunks: [u.username, u.email, u.phone, u.department].map(raw), mac: raw(u.mac), macValid: intact(k, "users", u),
-  };
 }
