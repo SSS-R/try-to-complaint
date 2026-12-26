@@ -2,9 +2,10 @@
 // Every action checks the role itself: hiding a button is not access control.
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/auth/current-user";
-import { changeStatus, dismissReports, hide, restore, rotate, setDisabled, setRole } from "@/domain/admin";
+import { changeStatus, dismissReports, hide, restore, rotate, setDisabled } from "@/domain/admin";
 import { KEY_PURPOSES } from "@/domain/boards";
 import { parseId, parseNote, parseStatus } from "@/domain/validate";
+import { castVote, suggest } from "@/domain/votes";
 
 const STALE = "That didn't work. Someone else may have changed it already, or the record failed its integrity check. Reload to see the current state.";
 
@@ -57,10 +58,20 @@ export async function switchUser(rawId: number, off: boolean) {
   return finish(!!id && (await setDisabled(admin, id, off === true)));
 }
 
-export async function switchRole(rawId: number, makeAdmin: boolean) {
+// Votes answer with their own message, because there is more than one way for them not to go through.
+export async function suggestAdmin(rawId: number, add: boolean) {
   const admin = await requireAdmin();
   const id = parseId(rawId);
-  return finish(!!id && (await setRole(admin, id, makeAdmin === true ? "admin" : "student")));
+  const error = id ? await suggest(admin, id, add === true ? "add" : "remove") : STALE;
+  refresh();
+  return error;
+}
+export async function voteOn(rawId: number, yes: boolean) {
+  const admin = await requireAdmin();
+  const id = parseId(rawId);
+  const error = id ? await castVote(admin, id, yes === true) : STALE;
+  refresh();
+  return error;
 }
 
 async function turn(raw: string, fresh: boolean) {

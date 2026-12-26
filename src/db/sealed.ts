@@ -4,7 +4,7 @@ import { and, eq, getTableColumns, isNotNull, like, not, or, type Column } from 
 import { keyring, type Keyring } from "../kms/keys.ts";
 import type { KeyPurpose } from "../domain/boards.ts";
 import { db, type Db } from "./index.ts";
-import { auditLog, complaints, replies, reports, statusEvents, users } from "./schema.ts";
+import { auditLog, complaints, motions, replies, reports, statusEvents, users, votes } from "./schema.ts";
 
 const RECORDS = {
   users: { table: users, purpose: "details", sealed: ["username", "email", "phone", "department", "totp"], open: ["inboxSeenAt", "totpStep"] },
@@ -13,7 +13,13 @@ const RECORDS = {
   replies: { table: replies, purpose: "content", sealed: ["body"], open: [] },
   reports: { table: reports, purpose: "content", sealed: ["note"], open: [] },
   auditLog: { table: auditLog, purpose: "content", sealed: ["detail"], open: [] },
+  motions: { table: motions, purpose: "content", sealed: [], open: [] },
+  votes: { table: votes, purpose: "content", sealed: [], open: [] },
 } as const; // open = columns the MAC leaves out because they change all the time and protect nothing
+
+// Columns added after rows were already signed. While one is empty the MAC leaves it out, so the older rows still check.
+// Filling it in, or emptying it again, changes what is covered and breaks the MAC like any other change.
+const LATER: Partial<Record<keyof typeof RECORDS, readonly string[]>> = { replies: ["source"] };
 
 export type RecordName = keyof typeof RECORDS;
 export type Row<K extends RecordName> = (typeof RECORDS)[K]["table"]["$inferSelect"];
@@ -24,7 +30,7 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 // What the MAC covers: the table's name and every column with its name, so nothing can be moved or swapped.
 function covered(name: RecordName, row: Any) {
   const skip: readonly string[] = [...RECORDS[name].open, "mac"];
-  const cols = Object.keys(getTableColumns(RECORDS[name].table)).filter((k) => !skip.includes(k)).sort();
+  const cols = Object.keys(getTableColumns(RECORDS[name].table)).filter((k) => !skip.includes(k) && !(row[k] === null && LATER[name]?.includes(k))).sort();
   return JSON.stringify([name, ...cols.map((k) => [k, row[k] instanceof Date ? (row[k] as Date).toISOString() : row[k]])]);
 }
 

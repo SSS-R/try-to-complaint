@@ -35,11 +35,12 @@ Design D, first version. **Screen** is how things stood when this list was appro
 |---|---|---|---|
 | M1 | Queue of all complaints, filtered by board and status, most "Me too" first | ➕ | Admin-only access |
 | M2 | Change status, with a note that shows in the status history | ➕ | Logged |
-| M3 | Official response | ✅ look, ➕ control | Encrypted text, MAC |
+| M3 | Answer a complaint, as "Admin" or passed on "From the IT office" (changed 2026-12-26, was "Official response") | ✅ look, ➕ control | Encrypted text, MAC |
 | M4 | Reported posts: hide, restore, or dismiss the report. Hidden posts stay in the database. | ➕ | Logged |
-| M5 | Users: list, disable, change role. Never shows what a user posted. | ➕ | Role-based access |
+| M5 | Users: list, disable. Never shows what a user posted. | ➕ | Role-based access |
 | M6 | Keys: see versions, rotate | ➕ | Key management |
 | M7 | Activity log of admin actions | ➕ | Audit trail |
+| M8 | Making or removing an admin takes a vote by all admins (added 2026-12-26, replaces "change role") | ➕ | No single admin can hand out or take away rights |
 
 ## 4. Not in the first version
 
@@ -55,6 +56,7 @@ until it does something.
 | D2 | Who can register? | Only `@g.bracu.ac.bd` emails. Proving the address is real needs an emailed code, added before going live. |
 | D3 | Do posts wait for approval? | No. They appear at once, and M4 deals with bad ones. |
 | D4 | What if a complaint names a person? | The form warns against it, students can report it, and admins can hide it. |
+| D5 | Does an office (IT, transport) get its own role? | Not now. An admin passes the answer on and the reply names the office. If an office joins later: a role for its own boards that can answer and set a status, nothing else. |
 
 ## 6. Build order
 

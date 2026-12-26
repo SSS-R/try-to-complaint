@@ -8,6 +8,7 @@ import { behind, open, write, type Writer } from "@/db/sealed";
 import { addVersion, forgetKeys, keyring, retireOld } from "@/kms/keys";
 import { KEY_PURPOSES, STATUS_LABEL, type BoardSlug, type KeyPurpose, type ReportReason, type Status } from "./boards.ts";
 import { shortAgo } from "./time.ts";
+import { blocker } from "./votes.ts";
 
 export const OPEN: Status[] = ["submitted", "review"];
 const DAMAGED = "Failed its integrity check";
@@ -131,27 +132,17 @@ export async function getUsers({ q, limit = 50 }: { q?: string; limit?: number }
   const k = await keyring();
   const rows = await db().select().from(users).orderBy(desc(users.role), asc(users.id));
   return rows
-    .map((u) => ({ id: u.id, username: open(k, "users", u)?.username ?? DAMAGED, role: u.role, joined: u.createdAt.toISOString(), disabled: u.disabledAt !== null }))
+    .map((u) => ({ id: u.id, username: open(k, "users", u)?.username ?? DAMAGED, role: u.role, joined: u.createdAt.toISOString(), disabled: u.disabledAt !== null, blocker: blocker(u) }))
     .filter((u) => !q || u.username.toLowerCase().includes(q.toLowerCase())).slice(0, limit);
 }
 
-// Admins cannot change their own account, so there is always at least one working admin left.
+// Students only: an admin has to be voted out first (src/domain/votes.ts). Enabling never brings back admin rights.
 export function setDisabled(admin: number, userId: number, off: boolean) {
-  if (admin === userId) return Promise.resolve(false);
   return write(async (w) => {
-    if (!(await w.change("users", userId, { disabledAt: off ? new Date() : null }, (u) => (u.disabledAt === null) === off))) return false;
+    const values = off ? { disabledAt: new Date() } : { disabledAt: null, role: "student" as const };
+    if (!(await w.change("users", userId, values, (u) => (off ? u.role === "student" && !u.disabledAt : u.disabledAt !== null)))) return false;
     await endSessions(w, userId);
     await w.add("auditLog", { adminId: admin, action: off ? "disable" : "enable", userId });
-    return true;
-  });
-}
-
-export function setRole(admin: number, userId: number, role: "student" | "admin") {
-  if (admin === userId) return Promise.resolve(false);
-  return write(async (w) => {
-    if (!(await w.change("users", userId, { role }, (u) => u.role !== role))) return false;
-    await endSessions(w, userId);
-    await w.add("auditLog", { adminId: admin, action: "role", userId, detail: role === "admin" ? "Student to Admin" : "Admin to Student" });
     return true;
   });
 }

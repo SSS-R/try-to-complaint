@@ -5,6 +5,7 @@ import { currentSession, currentUser } from "@/auth/current-user";
 import { countOthers } from "@/auth/sessions";
 import { shortDate } from "@/domain/time";
 import { signOut, signOutEverywhere } from "../account-actions";
+import { ConfirmButton } from "../_components/confirm";
 import { DisplaySettings } from "../_components/display-settings";
 import { Shell } from "../_components/shell";
 import { ABOUT, FORM_BARS, Go, Load } from "../_components/ui";
@@ -48,7 +49,7 @@ async function Security() {
         <p>{codes > 0 && `${plural(codes, "recovery code", "recovery codes")} left. `}{others ? `Also signed in on ${plural(others, "other device", "other devices")}.` : "Not signed in anywhere else."}</p>
         <div className="d-row">
           <form action={signOut}><button className="d-btn d-btn-primary">Sign out</button></form>
-          <form action={signOutEverywhere}><button className="d-btn">Sign out everywhere</button></form>
+          <ConfirmButton label="Sign out everywhere" className="d-btn" title="Sign out everywhere?" text="Every device is signed out, this one too." go="Sign out" run={signOutEverywhere} />
         </div>
       </section>
     </>

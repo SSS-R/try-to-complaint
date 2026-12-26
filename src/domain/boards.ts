@@ -22,6 +22,17 @@ export const BOARD_SLUGS = BOARDS.map((b) => b.slug) as [BoardSlug, ...BoardSlug
 
 export const boardName = (slug: BoardSlug) => BOARDS.find((b) => b.slug === slug)!.name;
 
+// Who an admin's reply can speak for, next to "Admin" alone. One per board.
+export const OFFICE: Record<BoardSlug, string> = {
+  facilities: "the facilities office",
+  academics: "the academic office",
+  transport: "the transport office",
+  safety: "campus security",
+  "fees-admin": "the accounts office",
+  cafeteria: "the cafeteria",
+  "it-wifi": "the IT office",
+};
+
 export const REPORT_REASONS = ["names", "abuse", "spam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const REASON_LABEL: Record<ReportReason, string> = {
@@ -31,7 +42,7 @@ export const REASON_LABEL: Record<ReportReason, string> = {
   other: "Something else",
 };
 
-export const AUDIT_ACTIONS = ["status", "reply", "hide", "restore", "dismiss", "disable", "enable", "role", "rotate"] as const;
+export const AUDIT_ACTIONS = ["status", "reply", "hide", "restore", "dismiss", "disable", "enable", "role", "rotate", "vote", "answer"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 // What each key is for. The names are also stored in the database.

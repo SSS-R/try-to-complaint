@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { OFFICE } from "@/domain/boards";
 import type { ReplyNode } from "@/domain/complaints";
 import { ShareButton } from "./controls";
 import { HideButton } from "./hide";
@@ -23,7 +24,8 @@ function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; dep
     <li className="d-c" id={`r${r.id}`}>
       <div className={r.official ? "d-official" : undefined}>
         <div className="d-c-head">
-          <strong>{r.official ? "Official response" : "Anonymous student"}</strong>
+          <strong>{!r.official ? "Anonymous student" : r.source ? `From ${OFFICE[r.source]}` : "Admin"}</strong>
+          {r.source && <span className="d-note">Posted by an admin</span>}
           <span className="d-note">{r.ago}</span>
           {r.hidden && admin && <span className="d-note">Hidden</span>}
         </div>

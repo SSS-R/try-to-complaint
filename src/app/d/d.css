@@ -256,6 +256,7 @@
 .dir-d .d-detail { display: grid; gap: 32px; padding-top: 12px; }
 .dir-d .d-detail > .d-back { justify-self: start; margin: 0 0 -20px -10px; }
 .dir-d .d-cbox { display: grid; gap: 4px; }
+.dir-d .d-cbox .d-field { margin-top: 10px; }
 .dir-d .d-cbox-row { flex-wrap: nowrap; align-items: flex-end; }
 .dir-d .d-c .d-cbox-row { flex-wrap: wrap; }
 .dir-d .d-more { justify-self: center; margin: 8px auto; }
@@ -273,6 +274,8 @@
 .dir-d .d-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 4px 0 16px; }
 .dir-d .d-filter .d-field { flex: 1 1 130px; }
 .dir-d .d-main > .d-seg + .d-muted { margin-bottom: 16px; }
+.dir-d .d-votes { display: grid; gap: 10px; margin-bottom: 28px; }
+.dir-d .d-offer { margin-bottom: 16px; }
 .dir-d .d-log { display: grid; gap: 18px; }
 .dir-d .d-keyrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .dir-d .d-groups { display: grid; gap: 40px; }

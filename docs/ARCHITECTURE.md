@@ -56,6 +56,7 @@ Built and tested 2026-12-24. This describes the code as it is. ❓ marks what st
 - `mac` = HMAC over the table name and **every** column, including status, role and dates. It is checked before anything is
   decrypted. A row that fails is shown as damaged, and a damaged account can't sign in.
 - Readable on purpose: board, status, dates, role. They are needed for filtering, and the MAC still covers them.
+- A column added later (`source` on replies) is left out of the MAC while it is empty, so rows signed before it existed still check.
 - **What a MAC can't show:** a row that was deleted completely, or an old copy of a row put back.
 
 ## 5. Anonymity (`src/auth/author.ts`)
@@ -80,6 +81,12 @@ Goal: nobody can find out who wrote a post, not even us with every key.
   SHA-256. Ends after 30 idle minutes or 12 hours. New token at every step. Changing the password signs out other devices.
 - **Roles:** `student` and `admin`. Every page and action calls `currentUser`, `requireStudent` or `requireAdmin`; hiding a button is not
   the check. Others get "not found" on admin pages. `src/proxy.ts` only redirects early.
+- **Becoming an admin** (`src/domain/votes.ts`): the account is at least 3 days old with its authenticator set up, an admin suggests it, the
+  person accepts, and then every active admin says yes. One no ends it, and it closes after 7 days. Age and state are checked again at
+  the last vote. Removing an admin needs a yes from all the others, at least two. Admins can't be disabled, and enabling an old disabled
+  admin gives back a student. Votes have a MAC, so one written into the database doesn't count.
+- **The first admin:** `npm run make-admin`, which refuses while there is an active admin. Whoever has the database password and the
+  master key can still get around all of this.
 - **Headers:** content security policy, HSTS, no framing (`next.config.ts`). Scripts may be inline because Next.js puts its own into
   prepared pages.
 

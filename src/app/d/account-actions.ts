@@ -84,7 +84,7 @@ export async function signOut() {
   refresh(); // drops pages kept for the Back button
   redirect("/d/sign-in");
 }
-export async function signOutEverywhere() {
+export async function signOutEverywhere(): Promise<null> {
   const me = await currentUser();
   await endAll(me.id);
   await dropCookie();
