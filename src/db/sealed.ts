@@ -4,7 +4,7 @@ import { and, eq, getTableColumns, isNotNull, like, not, or, type Column } from 
 import { keyring, type Keyring } from "../kms/keys.ts";
 import type { KeyPurpose } from "../domain/boards.ts";
 import { db, type Db } from "./index.ts";
-import { auditLog, complaints, motions, replies, reports, statusEvents, users, votes } from "./schema.ts";
+import { auditLog, complaints, motions, replies, reports, sessions, statusEvents, users, votes } from "./schema.ts";
 
 const RECORDS = {
   users: { table: users, purpose: "details", sealed: ["username", "email", "phone", "department", "totp"], open: ["inboxSeenAt", "totpStep"] },
@@ -15,6 +15,7 @@ const RECORDS = {
   auditLog: { table: auditLog, purpose: "content", sealed: ["detail"], open: [] },
   motions: { table: motions, purpose: "content", sealed: [], open: [] },
   votes: { table: votes, purpose: "content", sealed: [], open: [] },
+  sessions: { table: sessions, purpose: "content", sealed: [], open: ["seenAt"] },
 } as const; // open = columns the MAC leaves out because they change all the time and protect nothing
 
 // Columns added after rows were already signed. While one is empty the MAC leaves it out, so the older rows still check.
@@ -104,6 +105,7 @@ export async function write<T>(fn: (w: Writer) => Promise<T>) {
 export async function behind(k: Keyring, purpose: KeyPurpose) {
   const out: { name: RecordName; id: number }[] = [];
   for (const name of Object.keys(RECORDS) as RecordName[]) {
+    if (name === "sessions") continue; // gone within 12 hours anyway, and one ending halfway would hold up the rotation
     const { table, sealed, purpose: own } = RECORDS[name];
     const cols = getTableColumns(table) as unknown as Record<string, Column>;
     const check: readonly string[] = purpose === "seal" ? ["mac"] : purpose === own ? sealed : [];

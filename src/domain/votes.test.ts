@@ -155,8 +155,27 @@ test("a vote or role written straight into the database doesn't count", async ()
   const { id } = await open();
   await db.insert(votes).values({ motionId: id, adminId: second, yes: true, mac: (await db.select().from(votes))[0].mac });
   await db.update(users).set({ role: "admin" }).where(eq(users.id, third));
-  expect((await open()).waiting).toEqual(["sample_writer"]);
+  expect((await open()).waiting).toEqual(["sample_writer", "an account that failed its integrity check"]);
   expect(await v.suggest(third, me, "add")).toMatch(/closed/);
   await db.update(motions).set({ kind: "remove" }).where(inArray(motions.id, [id]));
+  expect(await open()).toBeUndefined();
+});
+
+test("damaging the other admins' rows stops the vote instead of shrinking it", async () => {
+  await promote(second, third);
+  await v.suggest(boss, me, "add");
+  const [good] = await db.select().from(users).where(eq(users.id, second));
+  // One keeps its role, one is turned into a student by hand: both have to hold things up.
+  await db.update(users).set({ mac: "x" }).where(eq(users.id, second));
+  expect(await v.answerOffer(me, true)).toMatch(/on hold/);
+  await db.update(users).set({ mac: good.mac, role: "student" }).where(eq(users.id, second));
+  expect(await v.answerOffer(me, true)).toMatch(/on hold/);
+  expect(await v.suggest(boss, third, "remove")).toMatch(/on hold/);
+  await db.update(users).set({ role: "admin" }).where(eq(users.id, second)); // repaired
+  expect(await v.answerOffer(me, true)).toBeNull();
+  await db.update(users).set({ mac: "x" }).where(eq(users.id, second));
+  expect(await v.castVote(third, (await open()).id, true)).toMatch(/on hold/);
+  expect(await role(me)).toBe("student");
+  expect(await v.castVote(third, (await open()).id, false)).toBeNull(); // saying no still works
   expect(await open()).toBeUndefined();
 });

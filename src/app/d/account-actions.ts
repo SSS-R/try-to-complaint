@@ -41,10 +41,11 @@ export async function signInFirst(_prev: SignInState, f: FormData): Promise<Sign
   const free = await Promise.all([allow(`${who} ${from}`, 5, 15), allow(who, 30, 15), allow(`network ${from}`, 200, 15)]);
   if (free.includes(false)) return { username, error: WAIT };
   const found = await checkPassword(username, password);
-  if (!found) return { username, error: "That username and password don't match." };
+  const wrong = { username, error: "That username and password don't match." };
+  if (!found) return wrong;
   await clearTries(`${who} ${from}`);
   const stage = found.user.totpAt ? "code" : "setup";
-  await signIn(found.user.id, stage, found.author, (await currentSession())?.id);
+  if (!(await signIn(found.user.id, stage, found.author, (await currentSession())?.id, found.user.password))) return wrong;
   if (stage === "setup") redirect("/d/setup");
   redirect("/d/sign-in");
 }
@@ -57,7 +58,7 @@ export async function signInSecond(_prev: { error?: string }, f: FormData): Prom
   if (!(await allow(`code ${s.user.id}`, 5, 15))) return { error: WAIT };
   if (!(await checkCode(s.user, code))) return { error: "That code didn't work. Codes change every 30 seconds and work once." };
   await clearTries(`code ${s.user.id}`);
-  await signIn(s.user.id, "full", s.author, s.id);
+  if (!(await signIn(s.user.id, "full", s.author, s.id))) redirect("/d/sign-in"); // called off, so start again
   refresh();
   redirect("/d/home");
 }

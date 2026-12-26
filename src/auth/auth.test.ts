@@ -1,6 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { utf8 } from "@/crypto/bytes";
+import { b64, unb64, utf8 } from "@/crypto/bytes";
+import { random } from "@/crypto/drbg";
+import { sha256 } from "@/crypto/sha256";
 import { stepAt, totp } from "@/crypto/totp";
 import type { Db } from "@/db";
 import { complaints, keys, recoveryCodes, replies, sessions, statusEvents, throttle, users } from "@/db/schema";
@@ -11,8 +13,10 @@ import { freshDb, reader } from "@/domain/test-db";
 import { forgetKeys, keyring } from "@/kms/keys";
 import { ME } from "@/mock/data";
 import * as a from "./accounts";
-import { authorKey, wroteIt } from "./author";
-import { countOthers, endSession, readSession, startSession, IDLE, LONGEST } from "./sessions";
+import { authorKey, lockAuthor, newAuthorSecret, wroteIt } from "./author";
+import { countOthers, endAll, endSession, readSession, startSession, IDLE, LONGEST } from "./sessions";
+
+const start = async (...of: Parameters<typeof startSession>) => (await startSession(...of))!;
 
 let db: Db;
 let make: () => Promise<Db>;
@@ -49,7 +53,7 @@ describe("accounts", () => {
 
   test("changing the password keeps the person's own posts theirs and ends other sessions", async () => {
     const { user: u, author } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
-    const here = (await readSession(await startSession(u.id, "full", author)))!, there = await startSession(u.id, "full", author);
+    const here = (await readSession(await start(u.id, "full", author)))!, there = await start(u.id, "full", author);
     expect(await countOthers(u.id, here.id)).toBe(1);
     expect(await a.changePassword(u, "wrong", "a new password", here.id, 10)).toBe(false);
     expect(await a.changePassword(u, SAMPLE_PASSWORD, "a new password", here.id, 10)).toBe(true);
@@ -99,33 +103,56 @@ describe("second step", () => {
 describe("sessions", () => {
   test("open, expire, end", async () => {
     const { id, author } = await make1();
-    const token = await startSession(id, "full", author);
+    const token = await start(id, "full", author);
     expect(await readSession(token)).toMatchObject({ stage: "full", user: { id }, author });
     expect(JSON.stringify(await db.select().from(sessions))).not.toContain(token);
     expect(await readSession(token.replace(/^./, (x) => (x === "A" ? "B" : "A")))).toBeNull();
     expect(await readSession("")).toBeNull();
     expect(await readSession(token, Date.now() + IDLE + 1000)).toBeNull();
-    await db.update(sessions).set({ createdAt: new Date(Date.now() - LONGEST - 1000) });
-    expect(await readSession(token)).toBeNull();
-    const second = await startSession(id, "full", author);
+    await db.update(sessions).set({ seenAt: new Date(Date.now() + LONGEST) }); // busy all day, so only the age can end it
+    expect(await readSession(token, Date.now() + LONGEST - 1000)).not.toBeNull();
+    expect(await readSession(token, Date.now() + LONGEST + 1000)).toBeNull();
+    const second = await start(id, "full", author);
     await endSession(second);
     expect(await readSession(second)).toBeNull();
   });
 
   test("a step up replaces the old token, and a half sign-in lasts ten minutes", async () => {
     const { id, author } = await make1();
-    const half = await startSession(id, "code", author);
+    const half = await start(id, "code", author);
     const s = (await readSession(half))!;
     expect(await readSession(half, Date.now() + 11 * 60_000)).toBeNull();
-    const full = await startSession(id, "full", s.author, s.id);
+    const full = await start(id, "full", s.author, s.id);
     expect(await readSession(half)).toBeNull();
     expect((await readSession(full))!.stage).toBe("full");
   });
 });
 
+describe("a sign-in that is halfway", () => {
+  test("can't finish after signing out everywhere", async () => {
+    const { id, author } = await make1();
+    const s = (await readSession(await start(id, "code", author)))!;
+    await endAll(id);
+    expect(await startSession(id, "full", s.author, s.id)).toBeNull();
+    expect(await db.select().from(sessions)).toEqual([]);
+  });
+
+  test("can't start with a password that was changed meanwhile, or on a disabled account", async () => {
+    const { id } = await make1();
+    const { user: u, author } = (await a.checkPassword(NEW.username, NEW.password))!;
+    const here = (await readSession(await start(id, "full", author)))!;
+    expect(await a.changePassword(u, NEW.password, "another long password", here.id, 10)).toBe(true);
+    expect(await startSession(id, "code", author, undefined, u.password)).toBeNull();
+    const again = (await a.checkPassword(NEW.username, "another long password"))!;
+    expect(await startSession(id, "code", again.author, undefined, again.user.password)).not.toBeNull();
+    await setDisabled((await reader("sample_admin")).id, id, true);
+    expect(await startSession(id, "code", again.author)).toBeNull();
+  });
+});
+
 test("disabling an account cuts off open sessions and new sign-ins", async () => {
   const { id, author } = await make1();
-  const token = await startSession(id, "full", author);
+  const token = await start(id, "full", author);
   await setDisabled((await reader("sample_admin")).id, id, true);
   expect(await readSession(token)).toBeNull();
   expect(await a.checkPassword(NEW.username, NEW.password)).toBeNull();
@@ -142,9 +169,24 @@ test("throttle: stops after the limit, then opens again", async () => {
 
 // Someone who can write to the database but does not have the keys.
 describe("an attacker with the database", () => {
+  test("cannot take over someone's session, skip the code, or make a session up", async () => {
+    const { id, author } = await make1(), boss = (await reader("sample_admin")).id;
+    const [mine] = [await start(id, "full", author)], [row] = await db.select().from(sessions);
+    await db.update(sessions).set({ userId: boss });
+    expect(await readSession(mine)).toBeNull();
+    await db.update(sessions).set({ userId: id });
+    expect(await readSession(mine)).not.toBeNull(); // put back as it was
+    const half = await start(id, "code", author);
+    await db.update(sessions).set({ stage: "full" });
+    expect(await readSession(half)).toBeNull();
+    const token = random(32);
+    await db.insert(sessions).values({ userId: boss, stage: "full", tokenHash: b64(sha256(token)), authorSecret: lockAuthor(newAuthorSecret(), token), mac: row.mac });
+    expect(await readSession(b64(token))).toBeNull();
+  });
+
   test("cannot make themselves an admin or re-enable an account", async () => {
     const { id, author } = await make1();
-    const token = await startSession(id, "full", author);
+    const token = await start(id, "full", author);
     await db.update(users).set({ role: "admin" }).where(eq(users.id, id));
     expect(await readSession(token)).toBeNull();
     expect(await a.checkPassword(NEW.username, NEW.password)).toBeNull();
@@ -198,12 +240,13 @@ describe("an attacker with the database", () => {
     const tags = [...posts, ...answers].map((p) => p.authorTag);
     expect(new Set(tags).size).toBe(tags.length);
     // Everything the site itself can open about an account, and the whole session table: no author secret in it.
-    const { author } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
-    await startSession(me.id, "full", author);
-    const k = await keyring();
-    for (const row of [...(await db.select().from(users)), ...(await db.select().from(sessions))]) {
-      expect(() => k.decrypt("content", `v1.${row.authorSecret}`)).toThrow();
-    }
+    const secrets = await Promise.all([ME.username, "sample_admin", "sample_writer", "sample_reader"].map(async (n) => (await a.checkPassword(n, SAMPLE_PASSWORD))!.author));
+    await start(me.id, "full", secrets[0]);
+    const site = (await keyring())["key"]("content", 1);
+    // The wrong key gives an error or, about once in 120 times, garbage. So look for the secrets themselves.
+    const opened = (locked: string) => { try { return b64(site.decrypt!(unb64(locked))); } catch { return null; } };
+    expect(opened(b64(site.encrypt!(secrets[0])))).toBe(b64(secrets[0])); // it would show up here if the site's key did open it
+    for (const row of [...(await db.select().from(users)), ...(await db.select().from(sessions))]) expect(secrets.map(b64)).not.toContain(opened(row.authorSecret));
     // And no column anywhere joins a complaint, reply, Me too or report to a user.
     const links = await db.execute(sql`select table_name, column_name from information_schema.columns where table_schema = 'public' and table_name in ('complaints', 'replies', 'me_too', 'reports') and column_name ~ 'user|account|author_id|reporter'`);
     expect(links.rows).toEqual([]);

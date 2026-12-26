@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "mac" text DEFAULT '' NOT NULL;
