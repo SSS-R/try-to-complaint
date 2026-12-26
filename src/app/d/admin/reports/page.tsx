@@ -3,7 +3,7 @@ import { requireAdmin } from "@/auth/current-user";
 import { getHidden, getReports } from "@/domain/admin";
 import { REASON_LABEL, REPORT_REASONS } from "@/domain/boards";
 import { AdminShell, Empty } from "../../_components/admin-shell";
-import { RunButton } from "../../_components/confirm";
+import { ConfirmButton } from "../../_components/confirm";
 import { HideButton } from "../../_components/hide";
 import { dismiss } from "../actions";
 
@@ -25,7 +25,7 @@ export default async function Reports() {
               {t.notes.map((n, i) => <p key={i} className="d-quote">{n}</p>)}
               <div className="d-row">
                 <HideButton cid={t.complaintId} replyId={t.replyId} hidden={false} className="d-btn d-btn-primary d-btn-sm" />
-                <RunButton label="Dismiss reports" run={dismiss.bind(null, t.complaintId, t.replyId)} />
+                <ConfirmButton label="Dismiss reports" title="Dismiss these reports?" text="The post stays up. This can't be undone, and the same students can't report it again." go="Dismiss" run={dismiss.bind(null, t.complaintId, t.replyId)} />
               </div>
             </li>
           ))}

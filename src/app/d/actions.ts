@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { currentUser, requireStudent } from "@/auth/current-user";
 import { addReply, createPost, markInboxSeen, report, setMeToo, similarPosts, updatePost, withdrawPost } from "@/domain/complaints";
 import { LIMITS, parseComplaint, parseId, parseNote, parseReason, parseReply, type Errors } from "@/domain/validate";
+import { answerOffer } from "@/domain/votes";
+import { parseBoard } from "./_components/util";
 
 export type SaveState = { errors: Errors; values: { board: string; title: string; body: string }; failed?: string; done?: { id: number; board: string } };
 
@@ -43,16 +45,24 @@ export async function toggleMeToo(rawId: number, on: boolean) {
   refresh();
 }
 
-// Returns an error message, or null when the reply was posted. An admin's reply is always official.
-export async function sendReply(rawId: number, rawParent: number | null, text: string) {
+// Returns an error message, or null when the reply was posted. `rawSource` = the office an admin answers for; ignored for students.
+export async function sendReply(rawId: number, rawParent: number | null, text: string, rawSource: string) {
   const me = await currentUser();
   const { body, error } = parseReply(text);
   if (error) return error;
   const id = parseId(rawId);
   const parent = rawParent === null ? null : parseId(rawParent);
-  if (!id || (rawParent !== null && !parent) || !(await addReply(me, id, parent, body))) return "This post or reply is no longer here.";
+  if (!id || (rawParent !== null && !parent) || !(await addReply(me, id, parent, body, parseBoard(rawSource) ?? null))) return "This post or reply is no longer here.";
   refresh();
   return null;
+}
+
+// The student's answer when the admins suggest them as an admin.
+export async function answerAdminOffer(accept: boolean) {
+  const me = await requireStudent();
+  const error = await answerOffer(me.id, accept === true);
+  refresh();
+  return error;
 }
 
 export async function seenInbox() {

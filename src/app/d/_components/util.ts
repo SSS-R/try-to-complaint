@@ -17,6 +17,11 @@ export const countReplies = (rs: Tree[]): number => rs.reduce((n, r) => n + 1 + 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const FAILED = "That didn't go through. Check your connection and try again.";
+// For the catch of a server action. Next.js reports a redirect as an error, and that one has to go through.
+export function failed(e: unknown) {
+  if (String((e as { digest?: unknown } | null)?.digest).startsWith("NEXT_")) throw e;
+  return FAILED;
+}
 
 export const SORTS: { key: Sort; label: string }[] = [
   { key: "hot", label: "Hot" },

@@ -69,7 +69,14 @@ These only protect made-up data. Never use this password or key for anything rea
 
 ### Making your own account an admin
 
-Sign in as `sample_admin`, open **Admin**, then **Users**, and press **Make admin** next to your username. Admins can't post complaints, so keep a student account as well.
+No admin can do this alone:
+
+1. Your account has to be at least 3 days old.
+2. An admin (`sample_admin`, for example) opens **Admin**, then **Users**, and presses **Suggest as admin** next to your username.
+3. You accept in your **Inbox**.
+4. Every other admin votes yes under **Admin**, **Users**, within 7 days. One no ends it.
+
+Admins can't post complaints, so keep a student account as well.
 
 ## Please be careful
 

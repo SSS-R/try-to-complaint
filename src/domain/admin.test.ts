@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import type { Reader } from "@/auth/author";
-import { auditLog, complaints, keys, reports } from "@/db/schema";
+import { auditLog, complaints, keys, replies, reports } from "@/db/schema";
 import { open } from "@/db/sealed";
 import { keyring } from "@/kms/keys";
 import { ME } from "@/mock/data";
@@ -45,10 +45,19 @@ test("a stale, repeated or backwards status change does nothing", async () => {
   expect(await log()).toEqual([]);
 });
 
-test("official replies are marked and logged", async () => {
+test("admin replies are marked, logged, and can name the office they come from", async () => {
   expect(await c.addReply(boss, 1214, null, "We are on it.")).toBe(true);
-  expect((await c.getReplies(1214))[0]).toMatchObject({ official: true, body: "We are on it." });
-  expect(await log()).toEqual([["reply", admin, 1214, null]]);
+  expect(await c.addReply(boss, 1214, null, "Buses leave later from Sunday.", "transport")).toBe(true);
+  expect(await c.addReply(other, 1214, null, "I am the office", "transport")).toBe(true);
+  expect(await c.getReplies(1214)).toMatchObject([
+    { official: true, source: null, body: "We are on it." }, { official: true, source: "transport" }, { official: false, source: null },
+  ]);
+  expect(await log()).toEqual([["reply", admin, 1214, null], ["reply", admin, 1214, null]]);
+  // Naming or removing an office in the database shows as tampering, also on replies signed before the column existed.
+  const [plain, passedOn] = await c.getReplies(1214);
+  await db.update(replies).set({ source: "safety" }).where(eq(replies.id, plain.id));
+  await db.update(replies).set({ source: null }).where(eq(replies.id, passedOn.id));
+  expect((await c.getReplies(1214)).slice(0, 2)).toMatchObject([{ damaged: true, source: null, official: false }, { damaged: true, official: false }]);
 });
 
 describe("reports", () => {
@@ -113,18 +122,17 @@ describe("hiding", () => {
   });
 });
 
-test("users can be disabled and promoted, but never by themselves, and no posts are shown", async () => {
+test("students can be disabled, admins can't, and no posts are shown", async () => {
   expect(await a.setDisabled(admin, admin, true)).toBe(false);
-  expect(await a.setRole(admin, admin, "student")).toBe(false);
   expect(await a.setDisabled(admin, other.id, true)).toBe(true);
   expect(await a.setDisabled(admin, other.id, true)).toBe(false);
-  expect(await a.setRole(admin, other.id, "admin")).toBe(true);
   const [u] = await a.getUsers({ q: "READER" });
-  expect(u).toEqual({ id: other.id, username: "sample_reader", role: "admin", joined: expect.any(String), disabled: true });
+  expect(u).toEqual({ id: other.id, username: "sample_reader", role: "student", joined: expect.any(String), disabled: true, blocker: expect.any(String) });
   expect((await a.getUsers({ q: "%" }))).toEqual([]);
-  expect((await a.getUsers({ limit: 5 })).slice(0, 2).map((x) => x.role)).toEqual(["admin", "admin"]);
+  expect((await a.getUsers({ limit: 5 })).slice(0, 2).map((x) => x.role)).toEqual(["admin", "student"]);
+  expect(await a.setDisabled(admin, other.id, false)).toBe(true);
   const lines = await a.getLog();
-  expect(lines.map((l) => [l.action, l.admin, l.user, l.detail])).toEqual([["role", "sample_admin", "sample_reader", "Student to Admin"], ["disable", "sample_admin", "sample_reader", null]]);
+  expect(lines.map((l) => [l.action, l.admin, l.user, l.detail])).toEqual([["enable", "sample_admin", "sample_reader", null], ["disable", "sample_admin", "sample_reader", null]]);
   expect(await a.getLog(lines[1].id)).toEqual([]);
 });
 

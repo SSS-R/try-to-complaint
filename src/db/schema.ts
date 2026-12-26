@@ -10,6 +10,8 @@ export const reportOutcome = pgEnum("report_outcome", ["hidden", "dismissed"]);
 export const auditAction = pgEnum("audit_action", AUDIT_ACTIONS);
 export const keyPurpose = pgEnum("key_purpose", KEY_PURPOSES);
 export const keyStatus = pgEnum("key_status", ["active", "retiring", "retired"]);
+export const motionKind = pgEnum("motion_kind", ["add", "remove"]);
+export const motionOutcome = pgEnum("motion_outcome", ["passed", "declined"]);
 export const sessionStage = pgEnum("session_stage", ["setup", "code", "full"]);
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -104,6 +106,7 @@ export const replies = pgTable("replies", {
   depth: smallint().notNull().default(0),
   authorTag: text("author_tag").notNull(),
   official: boolean().notNull().default(false),
+  source: board(), // the office an admin is passing an answer on for
   body: text().notNull(), // EC
   createdAt: at("created_at").notNull().defaultNow(),
   hiddenAt: at("hidden_at"),
@@ -142,3 +145,22 @@ export const auditLog = pgTable("audit_log", {
   at: at("at").notNull().defaultNow(),
   mac: mac(),
 });
+
+// A vote on making someone an admin (add) or taking it away (remove). Rules in src/domain/votes.ts.
+export const motions = pgTable("motions", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  kind: motionKind().notNull(),
+  acceptedAt: at("accepted_at"), // when the person agreed to become an admin
+  closesAt: at("closes_at").notNull(),
+  outcome: motionOutcome(), // null = still open, or closed because time ran out
+  mac: mac(),
+});
+
+export const votes = pgTable("votes", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  motionId: integer("motion_id").notNull().references(() => motions.id),
+  adminId: integer("admin_id").notNull().references(() => users.id),
+  yes: boolean().notNull(),
+  mac: mac(),
+}, (t) => [unique().on(t.motionId, t.adminId)]);

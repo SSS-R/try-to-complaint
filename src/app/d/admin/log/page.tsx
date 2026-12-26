@@ -10,6 +10,7 @@ const PAGE = 50;
 const DID: Record<AuditAction, string> = {
   status: "changed the status of", reply: "answered", hide: "hid", restore: "restored", dismiss: "dismissed reports on",
   disable: "disabled", enable: "enabled", role: "changed the role of", rotate: "rotated a key",
+  vote: "voted on", answer: "answered the suggestion to become an admin",
 };
 
 export default async function Log(props: PageProps<"/d/admin/log">) {

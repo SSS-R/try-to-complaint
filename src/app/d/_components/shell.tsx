@@ -11,6 +11,7 @@ import { countOpenReports } from "@/domain/admin";
 import { BOARDS, STATUS_LABEL, boardName, type BoardSlug } from "@/domain/boards";
 import type { Reader } from "@/auth/author";
 import { countPosts, getInbox, listPosts } from "@/domain/complaints";
+import { getOffer } from "@/domain/votes";
 import { NavButton, NavTip } from "./controls";
 import { CreateTab } from "./create-tab";
 import { SearchBox } from "./search-box";
@@ -49,7 +50,8 @@ function BellLink({ unread }: { unread: number }) {
 async function InboxBell() {
   const me = await currentUser();
   if (me.admin) return null;
-  return <BellLink unread={(await getInbox(me)).filter((n) => n.unread).length} />;
+  const [items, offer] = await Promise.all([getInbox(me), getOffer(me.id)]);
+  return <BellLink unread={items.filter((n) => n.unread).length + (offer && !offer.accepted ? 1 : 0)} />;
 }
 
 const NewButton = () => <Link href="/d/new" className="d-btn d-btn-primary d-btn-sm d-newbtn"><Plus size={16} weight="bold" aria-hidden="true" />New complaint</Link>;

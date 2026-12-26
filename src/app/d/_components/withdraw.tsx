@@ -2,7 +2,7 @@
 import { useState, useTransition, type RefObject } from "react";
 import { withdraw } from "../actions";
 import { Submit } from "./motion";
-import { FAILED } from "./util";
+import { failed } from "./util";
 
 export function WithdrawDialog({ id, dialog }: { id: number; dialog: RefObject<HTMLDialogElement | null> }) {
   const [msg, setMsg] = useState("");
@@ -14,7 +14,7 @@ export function WithdrawDialog({ id, dialog }: { id: number; dialog: RefObject<H
       <p role="alert" className="d-err">{msg}</p>
       <div className="d-row">
         <button type="button" className="d-btn" autoFocus onClick={() => dialog.current?.close()}>Keep it</button>
-        <Submit type="button" pending={pending} busy="Withdrawing" onClick={() => start(async () => setMsg((await withdraw(id).catch((e) => { if (e?.digest?.startsWith("NEXT_")) throw e; return FAILED; })) ?? ""))}>
+        <Submit type="button" pending={pending} busy="Withdrawing" onClick={() => start(async () => setMsg((await withdraw(id).catch(failed)) ?? ""))}>
           Withdraw
         </Submit>
       </div>

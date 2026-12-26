@@ -26,7 +26,7 @@ Starting with a **new, empty** database instead of the shared one:
 | Command | What it does |
 |---|---|
 | `npm test` | crypto against published values, plus accounts, posts, admin and tampering, on a throwaway in-memory database |
-| `npm run make-admin -- <username>` | turns a registered account into the first admin; after that, use Admin, Users |
+| `npm run make-admin -- <username>` | turns a registered account into the first admin. Refuses once there is one: after that the admins vote under Admin, Users |
 | `npm run db:generate` | after changing `src/db/schema.ts`; then create the tables as above |
 
 ## Where things are

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BellSlash } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/auth/current-user";
 import { getInbox } from "@/domain/complaints";
+import { AdminOffer } from "../_components/admin-offer";
 import { InboxSeen } from "../_components/inbox-seen";
 import { Shell } from "../_components/shell";
 import { Load } from "../_components/ui";
@@ -19,6 +20,7 @@ async function Updates() {
   const items = await getInbox(await currentUser());
   return (
     <>
+      <AdminOffer />
       {items.some((n) => n.unread) && <InboxSeen />}
       {items.length ? (
         <ul className="d-inbox d-stack">

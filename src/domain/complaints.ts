@@ -33,7 +33,7 @@ export type Post = {
   hiddenAt: string | null;
   hiddenReason: string | null;
 };
-export type ReplyNode = { id: number; official: boolean; hidden: boolean; damaged: boolean; body: string; ago: string; replies: ReplyNode[] };
+export type ReplyNode = { id: number; official: boolean; source: BoardSlug | null; hidden: boolean; damaged: boolean; body: string; ago: string; replies: ReplyNode[] };
 export type Sort = "hot" | "new" | "resolved";
 
 // Deepest level a reply can sit at. The page indents every level.
@@ -150,15 +150,15 @@ export async function getReplies(id: number, admin = false) {
   const nodes = new Map(rows.map((r) => {
     const plain = r.hiddenAt && !admin ? null : open(k, "replies", r);
     const damaged = !plain && !(r.hiddenAt && !admin);
-    return [r.id, { id: r.id, official: r.official && !damaged, hidden: r.hiddenAt !== null, damaged, body: plain?.body ?? "", ago: shortAgo(r.createdAt, now), replies: [] } as ReplyNode];
+    return [r.id, { id: r.id, official: r.official && !damaged, source: damaged ? null : r.source, hidden: r.hiddenAt !== null, damaged, body: plain?.body ?? "", ago: shortAgo(r.createdAt, now), replies: [] } as ReplyNode];
   }));
   const top: ReplyNode[] = [];
   for (const r of rows) (r.parentId === null ? top : nodes.get(r.parentId)!.replies).push(nodes.get(r.id)!);
   return top;
 }
 
-// An admin's reply is always official, and goes in the activity log.
-export async function addReply(me: Reader, id: number, parentId: number | null, body: string) {
+// An admin's reply is marked as one and goes in the activity log. `source` = the office it is passed on for.
+export async function addReply(me: Reader, id: number, parentId: number | null, body: string, source: BoardSlug | null = null) {
   if (!(await exists(id))) return false;
   let depth = 0;
   if (parentId !== null) {
@@ -167,7 +167,7 @@ export async function addReply(me: Reader, id: number, parentId: number | null, 
     depth = parent.depth + 1;
   }
   return write(async (w) => {
-    const r = await w.add("replies", { complaintId: id, parentId, depth, authorTag: signAuthor(me), body, official: me.admin });
+    const r = await w.add("replies", { complaintId: id, parentId, depth, authorTag: signAuthor(me), body, official: me.admin, source: me.admin ? source : null });
     if (me.admin) await w.add("auditLog", { adminId: me.id, action: "reply", complaintId: id, replyId: r!.id });
     return true;
   });
