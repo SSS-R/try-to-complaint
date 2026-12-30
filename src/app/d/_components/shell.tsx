@@ -3,8 +3,8 @@ import { connection } from "next/server";
 import { Suspense, type ComponentType, type ReactNode } from "react";
 import type { IconProps } from "@phosphor-icons/react";
 import {
-  Bell, CaretUp, CheckCircle, FileText, Gavel, House, MagnifyingGlass, Plus,
-  SidebarSimple, TrendUp, User, X,
+  Bell, CaretUp, CheckCircle, FileText, Gavel, House, List, MagnifyingGlass, Plus,
+  SidebarSimple, User, X,
 } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/auth/current-user";
 import { countOpenReports } from "@/domain/admin";
@@ -12,13 +12,13 @@ import { BOARDS, STATUS_LABEL, boardName, type BoardSlug } from "@/domain/boards
 import type { Reader } from "@/auth/author";
 import { countPosts, getInbox, listPosts } from "@/domain/complaints";
 import { getOffer } from "@/domain/votes";
-import { NavButton, NavTip } from "./controls";
+import { MobileDrawerBackdrop, NavButton, NavTip } from "./controls";
 import { CreateTab } from "./create-tab";
 import { SearchBox } from "./search-box";
 import { ABOUT, Avatar, BOARD_META, BoardIcon, Brand, Go, IconSwap, Skeleton } from "./ui";
 import { homeHref, plural } from "./util";
 
-export type Nav = "home" | "popular" | "resolved" | "mine" | "new" | "profile" | "inbox" | "admin" | (typeof ABOUT)[number]["key"];
+export type Nav = "home" | "resolved" | "mine" | "new" | "profile" | "inbox" | "admin" | (typeof ABOUT)[number]["key"];
 
 function Item({ href, Icon, label, on }: { href: string; Icon: ComponentType<IconProps>; label: string; on: boolean }) {
   return (
@@ -124,10 +124,11 @@ async function MyComplaints({ me }: { me: Reader }) {
 }
 
 export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; board?: BoardSlug; aboutBoard?: BoardSlug; q?: string; children: ReactNode }) {
-  const inHome = nav === "home" || nav === "popular" || nav === "resolved" || nav === "mine";
+  const inHome = nav === "home" || nav === "resolved" || nav === "mine";
   return (
     <div className="d-app">
       <header className="d-top">
+        <NavButton kind="drawer" className="d-iconbtn d-burger-btn" label="Open menu"><IconSwap><List size={22} /><X size={22} /></IconSwap></NavButton>
         <Brand href="/d/home" />
         <SearchBox q={q} />
         <div className="d-top-r">
@@ -139,11 +140,11 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
       </header>
 
       <div className="d-body">
+        <MobileDrawerBackdrop />
         <aside id="d-side" className="d-left" aria-label="Sidebar">
           <NavButton kind="menu" className="d-iconbtn d-collapse-btn" label="Collapse or expand sidebar"><SidebarSimple size={20} aria-hidden="true" /></NavButton>
           <nav className="d-left-in" aria-label="Main">
             <Item href="/d/home" Icon={House} label="Home" on={nav === "home"} />
-            <Item href="/d/home?sort=hot" Icon={TrendUp} label="Popular" on={nav === "popular"} />
             <Item href={homeHref({ sort: "resolved" })} Icon={CheckCircle} label="Resolved" on={nav === "resolved"} />
             <Suspense fallback={<MineItem on={nav === "mine"} />}><MineOrAdmin nav={nav} /></Suspense>
             <Section title="Boards">
