@@ -92,8 +92,8 @@
 @keyframes d-swap-out { to { opacity: 0; transform: translateY(-6px); filter: blur(2px); } }
 .dir-d .d-isw { display: inline-grid; place-items: center; }
 .dir-d .d-isw > * { grid-area: 1 / 1; transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out, filter 0.2s ease-in-out; }
-.dir-d .d-isw > :last-child, .dir-d :is([aria-pressed="true"], [aria-expanded="true"], [data-on], :has(> :checked), .d-app[data-search] .d-search-btn) > .d-isw > :first-child { opacity: 0; transform: scale(0.4); filter: blur(2px); }
-.dir-d :is([aria-pressed="true"], [aria-expanded="true"], [data-on], :has(> :checked), .d-app[data-search] .d-search-btn) > .d-isw > :last-child { opacity: 1; transform: none; filter: none; }
+.dir-d .d-isw > :last-child, .dir-d :is([aria-pressed="true"], [aria-expanded="true"], [data-on], :has(> :checked), .d-app[data-search] .d-search-btn, .d-app[data-drawer] .d-burger-btn) > .d-isw > :first-child { opacity: 0; transform: scale(0.4); filter: blur(2px); }
+.dir-d :is([aria-pressed="true"], [aria-expanded="true"], [data-on], :has(> :checked), .d-app[data-search] .d-search-btn, .d-app[data-drawer] .d-burger-btn) > .d-isw > :last-child { opacity: 1; transform: none; filter: none; }
 .dir-d .d-num { white-space: nowrap; }
 .dir-d .d-digit { position: relative; display: inline-block; }
 .dir-d :is(.d-digit-in, .d-digit-out) { display: inline-block; }
@@ -161,6 +161,7 @@
 
 /* top bar. Phone: wordmark left, search and bell right. */
 .dir-d .d-top { position: sticky; top: 0; z-index: 20; background: var(--page); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px var(--pad); min-height: 56px; view-transition-name: d-top; }
+.dir-d .d-burger-btn { margin-left: -8px; }
 .dir-d .d-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; font-size: 18px; }
 .dir-d .d-search { order: 5; flex: 1 0 100%; display: none; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: var(--r); background: var(--soft); color: var(--muted); }
 .dir-d .d-app[data-search] .d-search { display: flex; }
@@ -180,10 +181,13 @@
 .dir-d .d-badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--page); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
 .dir-d .d-me { place-items: center; width: 40px; height: 40px; }
 
-/* sidebar: desktop only. Collapsed, it keeps the icons and one tooltip travels between them. */
+/* sidebar: slide-over drawer on mobile/tablet, sticky rail on desktop. Collapsed, it keeps the icons and one tooltip travels between them. */
 .dir-d .d-body { position: relative; }
-.dir-d .d-left { display: none; }
-.dir-d .d-left-in { height: 100%; overflow-y: auto; padding: 52px 12px 24px; display: grid; align-content: start; gap: 2px; scrollbar-width: none; }
+.dir-d .d-drawer-back { position: fixed; inset: 56px 0 0 0; z-index: 24; background: rgb(0 0 0 / 0.55); visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.2s var(--out), visibility 0s 0.2s; }
+.dir-d .d-app[data-drawer] .d-drawer-back { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.2s var(--out); }
+.dir-d .d-left { display: block; position: fixed; z-index: 25; top: 56px; bottom: 0; left: 0; width: min(280px, 84vw); background: var(--page); border-right: 1px solid var(--line); transform: translateX(-100%); visibility: hidden; transition: transform 0.24s var(--out), visibility 0s 0.24s; }
+.dir-d .d-app[data-drawer] .d-left { transform: none; visibility: visible; transition: transform 0.24s var(--out); }
+.dir-d .d-left-in { height: 100%; overflow-y: auto; padding: 12px 12px calc(76px + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: 2px; scrollbar-width: none; }
 .dir-d .d-nav { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border-radius: var(--r); text-decoration: none; min-width: 0; white-space: nowrap; }
 .dir-d .d-nav:hover { background: var(--soft); }
 .dir-d .d-nav[aria-current="page"] { background: var(--soft); font-weight: 700; }
@@ -489,11 +493,12 @@
   .dir-d .d-top { flex-wrap: nowrap; padding: 0 16px 0 22px; height: 64px; gap: 12px; }
   .dir-d .d-top .d-brand { width: 242px; flex: none; }
   .dir-d .d-search, .dir-d .d-app[data-search] .d-search { display: flex; order: 0; flex: none; width: 420px; max-width: 100%; }
-  .dir-d :is(.d-search-btn, .d-tabs, .d-chips) { display: none; }
+  .dir-d :is(.d-search-btn, .d-burger-btn, .d-drawer-back, .d-tabs, .d-chips) { display: none; }
   .dir-d .d-newbtn { display: inline-flex; margin-right: 4px; }
   .dir-d .d-me { display: inline-grid; }
   .dir-d .d-body { display: flex; align-items: flex-start; }
-  .dir-d .d-left { display: block; position: sticky; z-index: 5; top: 64px; height: calc(100svh - 64px); width: 256px; flex: none; }
+  .dir-d .d-left { display: block; position: sticky; z-index: 5; top: 64px; bottom: auto; height: calc(100svh - 64px); width: 256px; flex: none; background: transparent; border-right: 0; transform: none; visibility: visible; transition: none; }
+  .dir-d .d-left-in { padding: 52px 12px 24px; }
   .dir-d .d-collapse-btn { display: inline-grid; position: absolute; z-index: 2; top: 4px; left: 12px; color: var(--muted); }
   .dir-d .d-collapse-btn:hover { color: var(--text); }
   .dir-d[data-collapsed] .d-left { width: 64px; }
