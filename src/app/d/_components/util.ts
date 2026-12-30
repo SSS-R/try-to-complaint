@@ -29,11 +29,6 @@ export const SORTS: { key: Sort; label: string }[] = [
   { key: "resolved", label: "Resolved" },
 ];
 
-export const FEED_SORTS: { key: Sort; label: string }[] = [
-  { key: "hot", label: "Hot" },
-  { key: "new", label: "New" },
-];
-
 export const parseBoard = (v?: string) => BOARDS.find((b) => b.slug === v)?.slug;
 export const parseSort = (v?: string): Sort => SORTS.find((s) => s.key === v)?.key ?? "hot";
 

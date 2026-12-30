@@ -8,6 +8,11 @@ import { toast } from "./toast";
 import { IconSwap } from "./ui";
 import { WithdrawDialog } from "./withdraw";
 
+function setDrawer(app: HTMLElement, open: boolean) {
+  app.toggleAttribute("data-drawer", open);
+  app.querySelector(".d-burger-btn")?.setAttribute("aria-expanded", String(open));
+}
+
 // Next.js keeps the previous page hidden in the document, so look inside this page, never the whole document.
 // The phone search row and mobile drawer are attributes on this page; the collapsed sidebar sits on the layout, so it lasts from page to page.
 export function NavButton({ kind, className, label, children }: { kind: "menu" | "search" | "drawer"; className?: string; label: string; children?: ReactNode }) {
@@ -15,31 +20,37 @@ export function NavButton({ kind, className, label, children }: { kind: "menu" |
     const a = e.currentTarget.closest<HTMLElement>(kind === "menu" ? ".dir-d" : ".d-app");
     if (!a) return;
     if (kind === "menu") a.toggleAttribute("data-collapsed");
-    else if (kind === "drawer") a.toggleAttribute("data-drawer");
-    else {
+    else if (kind === "drawer") {
+      a.removeAttribute("data-search"); // the drawer would cover the search row
+      setDrawer(a, !a.hasAttribute("data-drawer"));
+    } else {
+      setDrawer(a, false);
       a.toggleAttribute("data-search");
       a.querySelector<HTMLElement>("#d-q")?.focus();
     }
   }
-  return <button type="button" className={className} aria-label={label} aria-controls={kind === "search" ? "d-q" : "d-side"} onClick={go}>{children}</button>;
+  return <button type="button" className={className} aria-label={label} aria-controls={kind === "search" ? "d-q" : "d-side"} aria-expanded={kind === "drawer" ? false : undefined} onClick={go}>{children}</button>;
 }
 
-// Closes the mobile left-pane drawer when tapping outside it, pressing Escape, or following a sidebar link.
+// Closes the mobile left-pane drawer when tapping outside it, pressing Escape, following a link, or leaving the page.
 export function MobileDrawerBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
-  const close = () => ref.current?.closest(".d-app")?.removeAttribute("data-drawer");
   useEffect(() => {
     const app = ref.current?.closest<HTMLElement>(".d-app");
     if (!app) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") app.removeAttribute("data-drawer"); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !app.hasAttribute("data-drawer")) return;
+      setDrawer(app, false);
+      app.querySelector<HTMLElement>(".d-burger-btn")?.focus();
+    };
     const onClick = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest("#d-side a[href]")) app.removeAttribute("data-drawer");
+      if ((e.target as Element | null)?.closest("a[href], .d-drawer-back")) setDrawer(app, false);
     };
     addEventListener("keydown", onKey);
     app.addEventListener("click", onClick);
-    return () => { removeEventListener("keydown", onKey); app.removeEventListener("click", onClick); };
+    return () => { removeEventListener("keydown", onKey); app.removeEventListener("click", onClick); setDrawer(app, false); };
   }, []);
-  return <div ref={ref} className="d-drawer-back" aria-hidden="true" onClick={close} />;
+  return <div ref={ref} className="d-drawer-back" aria-hidden="true" />;
 }
 
 // Hot / New / Resolved. Stays mounted across soft navigations, so the thumb slides.

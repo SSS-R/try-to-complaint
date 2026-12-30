@@ -6,7 +6,7 @@ import { listPosts } from "@/domain/complaints";
 import { Segmented } from "../_components/controls";
 import { PostCard } from "../_components/post-card";
 import { Shell, type Nav } from "../_components/shell";
-import { FEED_SORTS, homeHref, parseBoard, parseSort } from "../_components/util";
+import { SORTS, homeHref, parseBoard, parseSort } from "../_components/util";
 
 const PAGE = 20;
 
@@ -25,18 +25,20 @@ export default async function Home(props: PageProps<"/d/home">) {
   const posts = found.slice(0, n);
 
   const nav: Nav | undefined = board || q ? undefined : mine ? "mine" : sort === "resolved" ? "resolved" : "home";
-  const heading = q ? `Results for “${q}”` : mine ? "My complaints" : sort === "resolved" ? "Resolved" : board ? boardName(board) : "Home";
+  const heading = q ? `Results for “${q}”` : mine ? "My complaints" : board ? boardName(board) : sort === "resolved" ? "Resolved" : "Home";
+  // The whole feed has its own Resolved page in the sidebar. A board, a search and My complaints only have this tab.
+  const narrowed = !!(board || mine || q);
 
   return (
     <Shell nav={nav} board={board} q={q}>
-      <h1 className={board || mine || q || sort === "resolved" ? "d-feedtitle" : "d-sr"}>{heading}</h1>
+      <h1 className={narrowed || sort === "resolved" ? "d-feedtitle" : "d-sr"}>{heading}</h1>
       <nav className="d-chips" aria-label="Boards">
         <Link href={homeHref({ sort, mine, q })} aria-current={board ? undefined : "true"}>All</Link>
         {BOARDS.map((b) => (
           <Link key={b.slug} href={homeHref({ board: b.slug, sort, mine, q })} aria-current={board === b.slug ? "true" : undefined}>{b.name}</Link>
         ))}
       </nav>
-      {sort !== "resolved" && <Segmented active={sort} items={FEED_SORTS.map(({ key, label }) => ({ key, label, href: homeHref({ board, sort: key, mine, q }) }))} />}
+      {(narrowed || sort !== "resolved") && <Segmented active={sort} items={SORTS.filter((s) => narrowed || s.key !== "resolved").map(({ key, label }) => ({ key, label, href: homeHref({ board, sort: key, mine, q }) }))} />}
       {posts.length ? (
         <div className="d-feed">
           {posts.map((c) => <PostCard key={c.id} c={c} plain={me.admin || c.hidden} />)}
