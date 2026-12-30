@@ -128,7 +128,7 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
   return (
     <div className="d-app">
       <header className="d-top">
-        <NavButton kind="drawer" className="d-iconbtn d-burger-btn" label="Open menu"><IconSwap><List size={22} /><X size={22} /></IconSwap></NavButton>
+        <NavButton kind="drawer" className="d-iconbtn d-burger-btn" label="Menu"><IconSwap><List size={22} /><X size={22} /></IconSwap></NavButton>
         <Brand href="/d/home" />
         <SearchBox q={q} />
         <div className="d-top-r">
