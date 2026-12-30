@@ -24,10 +24,10 @@ Built and tested 2026-12-24. This describes the code as it is. ❓ marks what st
 | `pbkdf2.ts` | RFC 8018 | passwords: HMAC-SHA256, 16-byte random salt, 600,000 rounds |
 | `drbg.ts` | NIST SP 800-90A | every random value |
 | `rsa.ts`, `bigint.ts` | RFC 8017 | **algorithm 1:** RSA-2048 with OAEP |
-| `p256.ts`, `elgamal.ts` | P-256, ElGamal, Koblitz encoding | **algorithm 2:** text, 30 bytes per curve point |
+| `p256.ts`, `ecc.ts` | ECC on P-256 (formal name: EC-ElGamal), Koblitz encoding | **algorithm 2:** text, 30 bytes per curve point |
 | `totp.ts` | RFC 6238 | second step |
 
-- **Only asymmetric encryption.** No AES, no hybrid scheme, no ECIES (which hides AES inside). Long text becomes many ElGamal
+- **Only asymmetric encryption.** No AES, no hybrid scheme, no ECIES (which hides AES inside). Long text becomes many ECC
   chunks: slow and bulky on purpose.
 - ❓ **Ask the teacher:** our generator makes every random value, but its first seed comes from the operating system. No program
   can create that by itself.

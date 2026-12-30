@@ -12,7 +12,7 @@ references only** unless the status says otherwise.
 | NIST SP 800-90A (HMAC-DRBG) | public standard | spec | `src/crypto/drbg.ts` | in use 2026-12-24 |
 | RFC 8017 (RSA-OAEP, MGF1) | IETF | spec | `src/crypto/rsa.ts` | in use 2026-12-24 |
 | SEC 2 / FIPS 186 (P-256 params) | public standard | curve constants | `src/crypto/p256.ts` | in use 2026-12-24 |
-| Koblitz, "Elliptic Curve Cryptosystems" (1987); ECPack.wl paper (arXiv 2611.20548) | academic | message-to-point encoding idea | `src/crypto/elgamal.ts` | in use 2026-12-24 |
+| Koblitz, "Elliptic Curve Cryptosystems" (1987); ECPack.wl paper (arXiv 2611.20548) | academic | message-to-point encoding idea | `src/crypto/ecc.ts` | in use 2026-12-24 |
 | RFC 4226 / RFC 6238 (HOTP/TOTP) | IETF | spec + test vectors | `src/crypto/totp.ts` | in use 2026-12-24 |
 | Impeccable world catalog: "rw-centre-rail-reference-setting" and "digital-design-canon-monochrome-product-marketing" (impeccable.style, via the `impeccable` skill) | skill reference material | visual grammar for directions B and C (no code or assets copied) | `src/app/b`, `src/app/c` | design round 2026-12-13 |
 | Reddit's feed UI pattern (boards, vote rail, flair, threaded replies) | pattern only | interaction grammar for direction D. No branding, names, colours or assets | `src/app/d` | design round 2026-12-13 |

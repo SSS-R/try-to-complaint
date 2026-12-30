@@ -27,7 +27,7 @@ The full technical design is in docs/ARCHITECTURE.md.
 ## Product Purpose
 
 An anonymous complaint portal where every piece of user data is encrypted with hand-written
-asymmetric crypto (RSA-OAEP and EC-ElGamal), so not even a database leak can tie a complaint to
+asymmetric crypto (RSA-OAEP and ECC), so not even a database leak can tie a complaint to
 a student. Success: a student files a complaint in a few minutes on a phone, trusts that it is
 anonymous, and can follow its status until it is resolved.
 
@@ -51,7 +51,7 @@ it can't hide. Stored records are not shown in the app (decided 2026-12-26).
 
 - Every encryption algorithm is written from scratch. Framework or library crypto is banned
   (course rule).
-- Only asymmetric encryption is allowed: RSA for user info, ECC (EC-ElGamal) for complaint
+- Only asymmetric encryption is allowed: RSA for user info, ECC for complaint
   content. HMAC for integrity. Passwords use salted PBKDF2.
 - RBAC: student vs admin.
 - Open: whether registration requires a BRACU email address; who the admins on the live site

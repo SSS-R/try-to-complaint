@@ -9,7 +9,7 @@ import { finishRotation, rotateKey } from "../actions";
 
 const ABOUT: Record<KeyPurpose, { name: string; algorithm: string; text: string }> = {
   details: { name: "User details", algorithm: "RSA-OAEP, 2048 bits", text: "Usernames, emails, phones, departments and authenticator secrets." },
-  content: { name: "Written text", algorithm: "EC-ElGamal, P-256", text: "Complaints, replies, status notes and reports." },
+  content: { name: "Written text", algorithm: "ECC, P-256", text: "Complaints, replies, status notes and reports." },
   seal: { name: "Integrity seal", algorithm: "HMAC-SHA256", text: "The MAC on every protected row." },
   lookup: { name: "Lookup", algorithm: "HMAC-SHA256", text: "Finds an account by username. It can't be rotated, because recovery codes depend on it." },
 };

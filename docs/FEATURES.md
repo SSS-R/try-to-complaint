@@ -7,7 +7,7 @@ Design D, first version. **Screen** is how things stood when this list was appro
 
 | # | Feature | Screen | Security shown |
 |---|---|---|---|
-| S1 | Post a complaint: board, title, text. It gets a public number. | ✅ | Encrypted text (EC-ElGamal), MAC |
+| S1 | Post a complaint: board, title, text. It gets a public number. | ✅ | Encrypted text (ECC), MAC |
 | S2 | Read the feed: 7 boards, sorted Hot / New / Resolved | ✅ | Decrypt and MAC check on every read |
 | S3 | Search titles and text | ✅ | Decrypted on the server, nothing readable in the database |
 | S4 | Open a complaint: full text, status history, replies | ✅ | Integrity check: a changed record is withheld |

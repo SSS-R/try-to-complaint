@@ -3,7 +3,7 @@ import { beforeAll, expect, test } from "vitest";
 import { fromBig, text, toBig, utf8 } from "./bytes";
 import { isPrime, modinv, modpow } from "./bigint";
 import { random } from "./drbg";
-import { CHUNK, decrypt, encryptor, privateFrom, publicPoint } from "./elgamal";
+import { CHUNK, decrypt, encryptor, privateFrom, publicPoint } from "./ecc";
 import { G, N, fixed, multiply, pack, unpack } from "./p256";
 import { rsaDecrypt, rsaEncrypt, rsaGenerate, type RsaPrivate } from "./rsa";
 
@@ -36,7 +36,7 @@ test("P-256 published multiples of G, and random ones against Node", () => {
   expect(() => unpack(Uint8Array.of(2, ...fromBig(2n ** 256n - 1n, 32)))).toThrow();
 });
 
-test("EC-ElGamal: every length, Bangla, fresh randomness, wrong key", () => {
+test("ECC: every length, Bangla, fresh randomness, wrong key", () => {
   const d = privateFrom(random(64)), seal = encryptor(publicPoint(d));
   for (const n of [0, 1, 29, 30, 31, 60, 61]) {
     const m = random(n), c = seal(m);
