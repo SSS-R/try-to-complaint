@@ -16,7 +16,7 @@ export const sessionStage = pgEnum("session_stage", ["setup", "code", "full"]);
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-// Comments: RSA and EC = encrypted, as "v<key version>.<ciphertext>". mac = HMAC over the whole row.
+// Comments: RSA and ECC = encrypted, as "v<key version>.<ciphertext>". mac = HMAC over the whole row.
 // Which columns are encrypted is decided in src/db/sealed.ts, and only that file writes these tables.
 const mac = () => text().notNull().default("");
 
@@ -29,7 +29,7 @@ export const users = pgTable("users", {
   phone: text().notNull(), // RSA
   department: text().notNull(), // RSA
   password: text().notNull(), // iterations.salt.verifier, PBKDF2
-  authorSecret: text("author_secret").notNull(), // EC, opens only with a key made from the password
+  authorSecret: text("author_secret").notNull(), // ECC, opens only with a key made from the password
   totp: text().notNull(), // RSA
   totpAt: at("totp_at"), // when the authenticator app was confirmed
   totpStep: integer("totp_step").notNull().default(0), // last code used, so a code works once
@@ -50,7 +50,7 @@ export const sessions = pgTable("sessions", {
   tokenHash: text("token_hash").notNull().unique(), // SHA-256. The token itself is only in the cookie.
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   stage: sessionStage().notNull(),
-  authorSecret: text("author_secret").notNull(), // EC, opens only with a key made from the token
+  authorSecret: text("author_secret").notNull(), // ECC, opens only with a key made from the token
   createdAt: at("created_at").notNull().defaultNow(),
   seenAt: at("seen_at").notNull().defaultNow(),
   mac: mac(), // so nobody can point a session at someone else or skip the code by editing the row
@@ -81,13 +81,13 @@ export const complaints = pgTable("complaints", {
   id: integer().primaryKey().generatedByDefaultAsIdentity({ startWith: 1251 }),
   authorTag: text("author_tag").notNull(), // see src/auth/author.ts: different on every post, names nobody
   board: board().notNull(),
-  title: text().notNull(), // EC
-  body: text().notNull(), // EC
+  title: text().notNull(), // ECC
+  body: text().notNull(), // ECC
   status: status().notNull().default("submitted"),
   createdAt: at("created_at").notNull().defaultNow(),
   editedAt: at("edited_at"),
   hiddenAt: at("hidden_at"),
-  hiddenReason: text("hidden_reason"), // EC
+  hiddenReason: text("hidden_reason"), // ECC
   mac: mac(),
 }, (t) => [index().on(t.board)]);
 
@@ -95,7 +95,7 @@ export const statusEvents = pgTable("status_events", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   complaintId: integer("complaint_id").notNull().references(() => complaints.id, { onDelete: "cascade" }),
   status: status().notNull(),
-  note: text(), // EC
+  note: text(), // ECC
   at: at("at").notNull().defaultNow(),
   mac: mac(),
 }, (t) => [index().on(t.complaintId)]);
@@ -108,7 +108,7 @@ export const replies = pgTable("replies", {
   authorTag: text("author_tag").notNull(),
   official: boolean().notNull().default(false),
   source: board(), // the office an admin is passing an answer on for
-  body: text().notNull(), // EC
+  body: text().notNull(), // ECC
   createdAt: at("created_at").notNull().defaultNow(),
   hiddenAt: at("hidden_at"),
   mac: mac(),
@@ -127,7 +127,7 @@ export const reports = pgTable("reports", {
   replyId: integer("reply_id").references(() => replies.id, { onDelete: "cascade" }),
   tag: text().notNull(),
   reason: reportReason().notNull(),
-  note: text(), // EC
+  note: text(), // ECC
   createdAt: at("created_at").notNull().defaultNow(),
   resolvedAt: at("resolved_at"),
   outcome: reportOutcome(),
@@ -142,7 +142,7 @@ export const auditLog = pgTable("audit_log", {
   complaintId: integer("complaint_id"),
   replyId: integer("reply_id"),
   userId: integer("user_id").references(() => users.id),
-  detail: text(), // EC
+  detail: text(), // ECC
   at: at("at").notNull().defaultNow(),
   mac: mac(),
 });

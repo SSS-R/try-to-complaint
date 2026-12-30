@@ -34,7 +34,7 @@ export default function Anonymity() {
       </section>
       <section>
         <h2>The methods</h2>
-        <p>RSA-OAEP for profiles, EC-ElGamal on P-256 for posts and replies, HMAC-SHA256 for marks and seals, PBKDF2 for passwords. We wrote all of it ourselves for a course project, and it has had no outside security review.</p>
+        <p>RSA-OAEP for profiles, ECC on P-256 for posts and replies, HMAC-SHA256 for marks and seals, PBKDF2 for passwords. We wrote all of it ourselves for a course project, and it has had no outside security review.</p>
       </section>
     </AboutPage>
   );

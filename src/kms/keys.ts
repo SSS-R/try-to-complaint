@@ -5,7 +5,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { b64, concat, equal, fromBig, hex, text, toBig, unb64, utf8 } from "../crypto/bytes.ts";
 import { random } from "../crypto/drbg.ts";
-import { decrypt, encryptor, privateFrom, publicPoint } from "../crypto/elgamal.ts";
+import { decrypt, encryptor, privateFrom, publicPoint } from "../crypto/ecc.ts";
 import { hmac, hmacKey, hmacWith, type HmacKey } from "../crypto/hmac.ts";
 import { pack, unpack } from "../crypto/p256.ts";
 import { rsaDecrypt, rsaEncrypt, rsaFromPrimes, rsaGenerate, type RsaPrivate } from "../crypto/rsa.ts";

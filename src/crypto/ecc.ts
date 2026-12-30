@@ -1,4 +1,5 @@
-// EC-ElGamal on P-256 with Koblitz message encoding. Algorithm 2: complaints, replies and other written text.
+// ECC encryption on the P-256 curve. Algorithm 2: complaints, replies and other written text.
+// Both sides reach the same shared point, as in Diffie-Hellman, and the message point is added to it. Formal name: EC-ElGamal.
 // No AES hides inside: the text itself becomes curve points, 30 bytes at a time.
 import { concat, fromBig, toBig } from "./bytes.ts";
 import { randomBelow } from "./drbg.ts";
@@ -10,7 +11,7 @@ export const CHUNK = 66; // two compressed points
 let timesG: ReturnType<typeof fixed> | undefined;
 export const publicPoint = (d: bigint) => (timesG ??= fixed(G))(d);
 
-// Koblitz: x = [length][30 bytes][counter]. Raise the counter until x is on the curve; each try works half the time.
+// Text to a point (Koblitz encoding): x = [length][30 bytes][counter]. Raise the counter until x is on the curve; each try works half the time.
 function encode(bytes: Uint8Array): Point {
   const base = toBig(concat(Uint8Array.of(bytes.length), bytes, new Uint8Array(ROOM - bytes.length))) << 8n;
   for (let j = 0n; j < 256n; j++) {

@@ -6,13 +6,13 @@
 //     secret is encrypted under a key made from the password (users) or from the session cookie (sessions).
 import { b64, concat, equal, unb64, utf8 } from "../crypto/bytes.ts";
 import { random } from "../crypto/drbg.ts";
-import { decrypt, encryptor, privateFrom, publicPoint } from "../crypto/elgamal.ts";
+import { decrypt, encryptor, privateFrom, publicPoint } from "../crypto/ecc.ts";
 import { hmac, hmacKey, hmacWith, type HmacKey } from "../crypto/hmac.ts";
 
 // Whoever is looking at the site. `author` is their author secret, ready to use.
 export type Reader = { id: number; admin: boolean; author: HmacKey };
 
-export const newAuthorSecret = () => random(30); // one ElGamal chunk
+export const newAuthorSecret = () => random(30); // one ECC chunk
 export const authorKey = (secret: Uint8Array) => hmacKey(secret);
 
 const tag = (me: Reader, about: string) => b64(hmacWith(me.author, utf8(about)));
@@ -29,7 +29,7 @@ export function wroteIt(me: Reader, authorTag: string) {
 export const meTooTag = (me: Reader, complaintId: number) => tag(me, `me too ${complaintId}`);
 export const reportTag = (me: Reader, complaintId: number, replyId: number | null) => tag(me, `report ${complaintId} ${replyId}`);
 
-// Locks the author secret with a key pair made from other secret bytes. ElGamal, like everything else here.
+// Locks the author secret with a key pair made from other secret bytes. ECC, like everything else here.
 const pairFrom = (secret: Uint8Array) => privateFrom(concat(hmac(secret, utf8("author lock 1")), hmac(secret, utf8("author lock 2"))));
 export const lockAuthor = (secret: Uint8Array, by: Uint8Array) => b64(encryptor(publicPoint(pairFrom(by)))(secret));
 export const unlockAuthor = (locked: string, by: Uint8Array) => decrypt(pairFrom(by), unb64(locked));
