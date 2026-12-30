@@ -23,7 +23,7 @@ let make: () => Promise<Db>;
 beforeAll(async () => { make = await freshDb(); }, 60_000);
 beforeEach(async () => { db = await make(); }, 60_000);
 
-const NEW = { username: "Rahim_01", email: "rahim@g.bracu.ac.bd", phone: "01712345678", department: "EEE", password: "correct horse", iterations: 10 };
+const NEW = { username: "Rahim_01", email: "rahim@g.bracu.ac.bd", phone: "01712345678", department: "Civil Engineering", password: "correct horse", iterations: 10 };
 const make1 = async () => { const r = await a.createAccount(NEW); if ("taken" in r) throw new Error("taken"); return r; };
 const code = (secret: Uint8Array, at = Date.now()) => totp(secret, stepAt(at));
 const user = async (id: number) => (await a.getUser(id))!;
@@ -32,8 +32,9 @@ describe("accounts", () => {
   test("nothing about a person is readable in the table", async () => {
     const { id } = await make1();
     const [row] = await db.select().from(users).where(eq(users.id, id));
-    expect(JSON.stringify(row)).not.toMatch(/rahim|01712345678|EEE|correct/i);
-    expect(await user(id)).toMatchObject({ username: "Rahim_01", email: NEW.email, phone: NEW.phone, department: "EEE", role: "student" });
+    // Ciphertext is random letters, so a short word like "EEE" turns up in it by chance. It never holds a space.
+    expect(JSON.stringify(row)).not.toMatch(/rahim|01712345678|civil eng|correct/i);
+    expect(await user(id)).toMatchObject({ username: "Rahim_01", email: NEW.email, phone: NEW.phone, department: NEW.department, role: "student" });
   });
 
   test("usernames and emails are unique whatever the capitals", async () => {
