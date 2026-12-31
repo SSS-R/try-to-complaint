@@ -17,8 +17,8 @@ export default function Anonymity() {
       <section>
         <h2>What happens when you post</h2>
         <p>Your account has a random secret, locked with your password. Each complaint gets a one-time mark made from that secret, and no username.</p>
-        <p>While you are signed in, your session recognises its own marks. That is how My complaints and your inbox work. To everyone else, two complaints by the same student look unrelated.</p>
-        <p>Me too and reports work the same way: one per student, no name.</p>
+        <p>While you are signed in, your session recognises its own marks. That is how My complaints and your inbox work, and how the site can pause someone whose posts keep getting hidden without telling anyone who it is. To everyone else, two complaints by the same student look unrelated.</p>
+        <p>US and reports work the same way: one per student, no name.</p>
       </section>
       <section>
         <h2>Who sees what</h2>

@@ -2,7 +2,7 @@
 import { useActionState, useRef, useState } from "react";
 import { confirmAddress, sendCode, type EmailState } from "../account-actions";
 import { Field } from "../_components/field";
-import { Submit, Swap, useAfter, useErrors } from "../_components/motion";
+import { Submit, Swap, useAfter, useErrors, useSend } from "../_components/motion";
 import { toast } from "../_components/toast";
 
 export function EmailForm({ email, failed }: { email: string; failed: boolean }) {
@@ -13,6 +13,7 @@ export function EmailForm({ email, failed }: { email: string; failed: boolean })
   const box = useRef<HTMLDivElement>(null);
   useErrors(box, checked, Boolean(checked.error));
   useErrors(box, sent);
+  const code = useSend(box, checked, check), address = useSend(box, sent, send);
   useAfter(sent, () => { if (sent.sent) { setOther(false); setPast(checked); toast("Code sent"); } });
   const unsent = failed && !sent.sent;
   const title = other ? "Use another address" : unsent ? "Confirm your email" : "Check your email";
@@ -25,14 +26,14 @@ export function EmailForm({ email, failed }: { email: string; failed: boolean })
           : <p className="d-muted">We sent a 6-digit code to <strong>{email}</strong>. It stops working after 90 seconds. Not there? Look in your spam folder.</p>)}
       </div>
       {other ? (
-        <form key="address" action={send} className="d-form" noValidate>
-          <Field label="University email" name="email" type="email" defaultValue={sent.email ?? email} error={sent.error} autoComplete="email" maxLength={90} />
+        <form key="address" {...address.props} className="d-form">
+          <Field label="University email" name="email" type="email" defaultValue={sent.email ?? email} error={address.err(sent.error)} autoComplete="email" maxLength={90} />
           <Submit pending={sending} busy="Sending">Send code</Submit>
         </form>
       ) : (
-        <form key="code" action={check} className="d-form" noValidate>
+        <form key="code" {...code.props} className="d-form">
           <Field label="Code from the email" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} />
-          <p role="alert" className="d-err">{checked !== past && checked.error}</p>
+          <p role="alert" className="d-err">{checked !== past && code.err(checked.error)}</p>
           <Submit pending={checking} busy="Checking">Confirm</Submit>
         </form>
       )}

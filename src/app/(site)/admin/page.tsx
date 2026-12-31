@@ -47,7 +47,7 @@ export default async function Queue(props: PageProps<"/admin">) {
                     <StatusLine status={c.status} />
                   </span>
                 </span>
-                <span className="d-note">{c.meToo} Me too</span>
+                <span className="d-note">US {c.meToo}</span>
               </Link>
             </li>
           ))}

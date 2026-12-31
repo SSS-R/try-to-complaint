@@ -9,6 +9,7 @@ import { ME } from "@/mock/data";
 import { freshDb, reader } from "./test-db";
 import * as a from "./admin";
 import * as c from "./complaints";
+import { pausedUntil, pauseEnd } from "./pause";
 import { rankSimilar } from "./similar";
 import { parseNote, parseReason, parseStatus } from "./validate";
 
@@ -119,6 +120,42 @@ describe("hiding", () => {
     expect((await c.getReplies(1247, true)).find((r) => r.id === parent.id)!.body).not.toBe("");
     expect(await c.addReply(other, 1247, parent.id, "answer")).toBe(false);
     expect(await a.restore(admin, t)).toBe(true);
+  });
+});
+
+describe("pause", () => {
+  const input = { board: "safety" as const, title: "A test post", body: "Text" }, days = (n: number) => new Date(n * 864e5);
+  test("three hidden posts or replies pause their writer only, and a restore ends it", async () => {
+    const [one, two] = [await c.createPost(other, input), await c.createPost(other, input)];
+    await c.addReply(other, 1214, null, "rude");
+    const reply = { complaintId: 1214, replyId: (await c.getReplies(1214)).at(-1)!.id };
+    await a.hide(admin, post(one), null);
+    await a.hide(admin, post(two), null);
+    expect(await pausedUntil(other)).toBeNull();
+    await a.hide(admin, reply, null);
+    expect(Math.round((Number(await pausedUntil(other)) - Date.now()) / 36e5)).toBe(7 * 24);
+    expect([await pausedUntil(me), await pausedUntil(third), await pausedUntil(boss)]).toEqual([null, null, null]);
+    await a.restore(admin, reply);
+    expect(await pausedUntil(other)).toBeNull();
+    // Hiding a post straight in the database breaks its seal, so it can't be used to silence someone.
+    await db.update(replies).set({ hiddenAt: new Date() }).where(eq(replies.id, reply.replyId));
+    expect(await pausedUntil(other)).toBeNull();
+  });
+  test("three within 30 days, for 7 days from the last one", () => {
+    expect(pauseEnd([days(0), days(10), days(30)], days(31))).toEqual(days(37));
+    expect(pauseEnd([days(30), days(0), days(10)], days(37))).toBeNull(); // over
+    expect(pauseEnd([days(0), days(10), days(31)], days(32))).toBeNull(); // too far apart
+    expect(pauseEnd([days(0), days(1), days(2), days(8)], days(9))).toEqual(days(15)); // a fourth one starts it again
+    expect(pauseEnd([days(0), days(1), days(2), days(40)], days(41))).toBeNull(); // the old three are long over
+    expect(pauseEnd([], days(1))).toBeNull();
+  });
+  test("withdrawing a complaint can't wipe the writer's own hidden reply", async () => {
+    const id = await c.createPost(other, input);
+    await c.addReply(other, id, null, "rude");
+    await a.hide(admin, { complaintId: id, replyId: (await c.getReplies(id))[0].id }, null);
+    expect(await c.withdrawPost(other, id)).toBe(false);
+    expect(await c.withdrawPost(third, id)).toBe(false);
+    expect(await c.withdrawPost(other, await c.createPost(other, input))).toBe(true);
   });
 });
 

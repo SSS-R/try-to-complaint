@@ -10,6 +10,7 @@ import { SAMPLE_PASSWORD, SAMPLE_TOTP } from "@/db/seed";
 import { changeStatus, setDisabled } from "@/domain/admin";
 import { getPost, listPosts, setMeToo } from "@/domain/complaints";
 import { freshDb, reader } from "@/domain/test-db";
+import { passwordProblem } from "@/domain/validate";
 import { forgetKeys, keyring } from "@/kms/keys";
 import { ME } from "@/mock/data";
 import * as a from "./accounts";
@@ -58,8 +59,12 @@ describe("accounts", () => {
     const { user: u, author } = (await a.checkPassword(ME.username, SAMPLE_PASSWORD))!;
     const here = (await readSession(await start(u.id, "full", author)))!, there = await start(u.id, "full", author);
     expect(await countOthers(u.id, here.id)).toBe(1);
-    expect(await a.changePassword(u, "wrong", "a new password", here.id, 10)).toBe(false);
-    expect(await a.changePassword(u, SAMPLE_PASSWORD, "a new password", here.id, 10)).toBe(true);
+    const app = code(SAMPLE_TOTP, Date.now());
+    expect(await a.changePassword(u, "wrong", app, "a new password", here.id, 10)).toBe("current");
+    expect(await a.changePassword(u, SAMPLE_PASSWORD, "000000x", "a new password", here.id, 10)).toBe("code");
+    expect((await a.checkPassword(ME.username, SAMPLE_PASSWORD))).not.toBeNull(); // nothing has changed yet
+    expect(await a.changePassword(u, SAMPLE_PASSWORD, app, "a new password", here.id, 10)).toBeNull(); // the wrong password didn't use the code up
+    expect(await a.changePassword((await a.checkPassword(ME.username, "a new password"))!.user, "a new password", app, "a third one", here.id, 10)).toBe("code"); // works once
     expect(await readSession(there)).toBeNull();
     expect(await countOthers(u.id, here.id)).toBe(0);
     expect(await a.checkPassword(ME.username, SAMPLE_PASSWORD)).toBeNull();
@@ -157,10 +162,10 @@ describe("a sign-in that is halfway", () => {
   });
 
   test("can't start with a password that was changed meanwhile, or on a disabled account", async () => {
-    const { id } = await make1();
+    const { id } = await make1(), [recovery] = (await a.finishSetup(id))!;
     const { user: u, author } = (await a.checkPassword(NEW.username, NEW.password))!;
     const here = (await readSession(await start(id, "full", author)))!;
-    expect(await a.changePassword(u, NEW.password, "another long password", here.id, 10)).toBe(true);
+    expect(await a.changePassword(u, NEW.password, recovery, "another long password", here.id, 10)).toBeNull();
     expect(await startSession(id, "code", author, undefined, u.password)).toBeNull();
     const again = (await a.checkPassword(NEW.username, "another long password"))!;
     expect(await startSession(id, "code", again.author, undefined, again.user.password)).not.toBeNull();
@@ -270,4 +275,14 @@ describe("an attacker with the database", () => {
     const links = await db.execute(sql`select table_name, column_name from information_schema.columns where table_schema = 'public' and table_name in ('complaints', 'replies', 'me_too', 'reports') and column_name ~ 'user|account|author_id|reporter'`);
     expect(links.rows).toEqual([]);
   });
+});
+
+test("new passwords need a small letter, a capital, a number and a symbol", () => {
+  expect(passwordProblem("Blue_river_42", "karim")).toBeUndefined();
+  expect(passwordProblem("নদীর Blue-river 42")).toBeUndefined();
+  expect(passwordProblem("Ab_1")).toBe("Use at least 10 characters.");
+  expect(passwordProblem("correct horse")).toBe("Add a capital letter, a number and a symbol like _ or !.");
+  expect(passwordProblem("Blueriver42")).toBe("Add a symbol like _ or !.");
+  expect(passwordProblem("BLUE_RIVER_XY")).toBe("Add a small letter and a number.");
+  expect(passwordProblem("Karim_river_42", "karim")).toBe("Don't put your username in it.");
 });

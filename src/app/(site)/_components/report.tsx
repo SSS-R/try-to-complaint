@@ -32,7 +32,7 @@ export function ReportDialog({ cid, replyId = null, dialog }: { cid: number; rep
           <div><button type="button" className="d-btn d-btn-primary" onClick={close}>Close</button></div>
         </div>
       ) : (
-        <form onSubmit={submit} className="d-stack">
+        <form onSubmit={submit} onInput={() => setMsg("")} className="d-stack">
           <h2 id={id} className="d-h2">Report this {replyId === null ? "complaint" : "reply"}</h2>
           <fieldset className="d-radios">
             <legend className="d-label">What is wrong with it?</legend>

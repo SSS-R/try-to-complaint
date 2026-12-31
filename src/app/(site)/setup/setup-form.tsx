@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, Copy, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
 import { confirmApp, signOut, type SetupState } from "../account-actions";
 import { Field } from "../_components/field";
-import { Submit, Swap, useErrors } from "../_components/motion";
+import { Submit, Swap, useErrors, useSend } from "../_components/motion";
 import { toast } from "../_components/toast";
 import { Done, Go } from "../_components/ui";
 
@@ -26,6 +26,7 @@ export function SetupForm({ qr, secret }: { qr?: string; secret?: string }) {
   const [s, action, pending] = useActionState<SetupState, FormData>(confirmApp, {});
   const form = useRef<HTMLFormElement>(null);
   useErrors(form, s, Boolean(s.error));
+  const { props, err } = useSend(form, s, action);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (s.codes) head.current?.focus(); }, [s.codes]);
 
@@ -54,9 +55,9 @@ export function SetupForm({ qr, secret }: { qr?: string; secret?: string }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- drawn on the server for this one person, nothing to optimise */}
       <img src={qr} width={220} height={220} alt="QR code for your authenticator app" className="d-qr" />
       <details className="d-manual"><summary>Can&apos;t scan it?</summary><p className="d-help">Type this key into the app instead:</p><p className="d-mono">{secret}</p></details>
-      <form ref={form} action={action} className="d-form" noValidate>
+      <form ref={form} {...props} className="d-form">
         <Field label="Code from the app" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} />
-        <p role="alert" className="d-err">{s.error}</p>
+        <p role="alert" className="d-err">{err(s.error)}</p>
         <Submit pending={pending} busy="Checking">Confirm</Submit>
       </form>
       <form action={signOut}><button className="d-link">Finish this later</button></form>

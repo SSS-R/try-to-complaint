@@ -1,6 +1,6 @@
 // Complaints, replies, Me too, reports and the inbox. Encryption and integrity live in src/db/sealed.ts;
 // who wrote what lives in src/auth/author.ts.
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { meTooTag, reportTag, signAuthor, wroteIt, type Reader } from "@/auth/author";
 import { db } from "@/db";
 import { complaints, meToo, replies, statusEvents, users } from "@/db/schema";
@@ -128,6 +128,9 @@ export function withdrawPost(me: Reader, id: number) {
   return write(async (w) => {
     const c = await w.lock("complaints", id);
     if (!c || !ownOpen(me)(c)) return false;
+    // The replies go too, so withdrawing would wipe the writer's own hidden ones and end their pause early (./pause.ts).
+    const hidden = await w.tx.select({ tag: replies.authorTag }).from(replies).where(and(eq(replies.complaintId, id), isNotNull(replies.hiddenAt)));
+    if (hidden.some((r) => wroteIt(me, r.tag))) return false;
     await w.tx.delete(complaints).where(eq(complaints.id, id));
     return true;
   });

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
+import { startTransition, useEffect, useRef, useState, type ComponentProps, type FormEvent, type RefObject } from "react";
 
 // Small transitions shared by the forms and buttons. Several are adapted from transitions.dev (see CREDITS.md).
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -60,6 +60,42 @@ export function useAfter(state: unknown, run: () => void) {
     seen.current = state;
     run();
   });
+}
+
+// Sends a form by hand, because React empties it once its action is done, together with what was typed while waiting.
+// Here only the fields nobody touched since sending go back to their saved value, or to empty. `keep` leaves those alone too.
+// `err` hides a message once one of the named fields is typed in, or any field when none is named. The next answer shows it again.
+export function useSend<S>(form: RefObject<HTMLElement | null>, state: S, action: (f: FormData) => void, keep = false) {
+  const sent = useRef<{ el: HTMLFormElement; f: FormData }>(null); // until the answer comes
+  const [typed, setTyped] = useState<{ state: S; names: string[] }>({ state, names: [] });
+  const names = typed.state === state ? typed.names : []; // a new answer starts a new list
+  useAfter(state, () => {
+    const f = sent.current?.f;
+    sent.current = null;
+    if (keep || !f) return;
+    form.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach((el) => {
+      if (f.get(el.name) === el.value) el.value = el.defaultValue;
+    });
+  });
+  // The answer was another page. Next.js keeps this one in the document, so no password may stay in it.
+  useEffect(() => () => { sent.current?.el.reset(); sent.current = null; }, []);
+  return {
+    err: (text: string | undefined, ...of: string[]) => ((of.length ? of.some((n) => names.includes(n)) : names.length) ? undefined : text),
+    props: {
+      action, // for a press before the page's code has loaded
+      noValidate: true,
+      onSubmit: (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        sent.current = { el: e.currentTarget, f };
+        startTransition(() => action(f));
+      },
+      onInput: (e: FormEvent<HTMLFormElement>) => {
+        const { name } = e.target as HTMLInputElement;
+        if (!names.includes(name)) setTyped({ state, names: [...names, name] });
+      },
+    },
+  };
 }
 
 // After a form comes back with errors: focus the first wrong field and shake all of them.

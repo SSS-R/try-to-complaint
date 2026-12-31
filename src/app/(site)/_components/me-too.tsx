@@ -27,7 +27,7 @@ export function MeToo({ id, count, on: saved }: { id: number; count: number; on:
     <>
       <button type="button" className="d-btn-sq d-metoo" aria-pressed={on} onClick={press}>
         <IconSwap><HandHeart size={18} /><HandHeart size={18} weight="fill" /></IconSwap>
-        Me too <Count n={count + (on ? 1 : 0)} />
+        US <Count n={count + (on ? 1 : 0)} />
         {joined > 0 && <span key={joined} className="d-ring" aria-hidden="true" />}
       </button>
       <span role="status" className={failed ? "d-note" : "d-sr"}>{failed ? FAILED : ""}</span>

@@ -73,10 +73,14 @@ export function parseDetails(raw: { username: unknown; email: unknown; phone: un
   return { values, errors, ok: !Object.keys(errors).length };
 }
 
-// Long is what makes a password strong. The upper limit only stops someone posting megabytes.
+// For new and changed passwords. Sign-in never asks this, so passwords from before the rule (2027-01-01) keep working.
+// The upper limit only stops someone posting megabytes.
+const NEEDS: [RegExp, string][] = [[/\p{Ll}/u, "a small letter"], [/\p{Lu}/u, "a capital letter"], [/\d/, "a number"], [/[^\p{L}\p{M}\p{N}\s]/u, "a symbol like _ or !"]];
+export const PASSWORD_HELP = "At least 10 characters, with a small letter, a capital letter, a number and a symbol like _ or !.";
 export function passwordProblem(password: unknown, username = "") {
   if (typeof password !== "string" || password.length < 10) return "Use at least 10 characters.";
   if (password.length > 200) return "Keep it under 200 characters.";
   if (username && password.toLowerCase().includes(username.toLowerCase())) return "Don't put your username in it.";
-  if (/^(.)\1*$/.test(password)) return "Use more than one character.";
+  const missing = NEEDS.filter(([has]) => !has.test(password)).map(([, what]) => what);
+  if (missing.length) return `Add ${new Intl.ListFormat("en-GB").format(missing)}.`;
 }

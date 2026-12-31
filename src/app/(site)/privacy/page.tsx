@@ -28,7 +28,7 @@ export default function Privacy() {
       </section>
       <section>
         <h2>What isn&apos;t encrypted</h2>
-        <p>A complaint&apos;s board, status, dates and Me too count, and each account&apos;s role and dates. The site sorts and filters by these.</p>
+        <p>A complaint&apos;s board, status, dates and US count, and each account&apos;s role and dates. The site sorts and filters by these.</p>
       </section>
       <section>
         <h2>Cookies and your browser</h2>
