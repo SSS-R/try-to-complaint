@@ -14,7 +14,7 @@ export function SignUpForm() {
     <div className="d-section">
       <div>
         <h1 className="d-title-h1">Create an account</h1>
-        <p className="d-muted">Have your phone ready for the next step.</p>
+        <p className="d-muted">Next you confirm your email and connect an authenticator app, so have your phone ready.</p>
       </div>
       <form ref={form} action={action} className="d-form" noValidate>
         <DetailsFields values={s.values} errors={s.errors} />

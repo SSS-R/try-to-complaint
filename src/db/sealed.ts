@@ -20,7 +20,7 @@ const RECORDS = {
 
 // Columns added after rows were already signed. While one is empty the MAC leaves it out, so the older rows still check.
 // Filling it in, or emptying it again, changes what is covered and breaks the MAC like any other change.
-const LATER: Partial<Record<keyof typeof RECORDS, readonly string[]>> = { replies: ["source"] };
+const LATER: Partial<Record<keyof typeof RECORDS, readonly string[]>> = { replies: ["source"], users: ["emailAt"] };
 
 export type RecordName = keyof typeof RECORDS;
 export type Row<K extends RecordName> = (typeof RECORDS)[K]["table"]["$inferSelect"];

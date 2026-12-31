@@ -24,7 +24,8 @@ beforeAll(async () => { make = await freshDb(); }, 60_000);
 beforeEach(async () => { db = await make(); }, 60_000);
 
 const NEW = { username: "Rahim_01", email: "rahim@g.bracu.ac.bd", phone: "01712345678", department: "Civil Engineering", password: "correct horse", iterations: 10 };
-const make1 = async () => { const r = await a.createAccount(NEW); if ("taken" in r) throw new Error("taken"); return r; };
+const signUp = async (more: Partial<a.NewAccount> = {}) => { const r = await a.createAccount({ ...NEW, ...more }); if ("taken" in r) throw new Error("taken"); return r; };
+const make1 = async () => { const r = await signUp(); expect(await a.confirmEmail(await user(r.id))).toBe(true); return r; };
 const code = (secret: Uint8Array, at = Date.now()) => totp(secret, stepAt(at));
 const user = async (id: number) => (await a.getUser(id))!;
 

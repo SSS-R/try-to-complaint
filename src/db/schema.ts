@@ -25,7 +25,8 @@ export const users = pgTable("users", {
   username: text().notNull(), // RSA
   usernameHash: text("username_hash").notNull().unique(), // HMAC, to find an account and keep names unique
   email: text().notNull(), // RSA
-  emailHash: text("email_hash").notNull().unique(),
+  emailHash: text("email_hash").notNull().unique(), // a stand-in until the address is confirmed
+  emailAt: at("email_at"), // when the address was confirmed with an emailed code
   phone: text().notNull(), // RSA
   department: text().notNull(), // RSA
   password: text().notNull(), // iterations.salt.verifier, PBKDF2

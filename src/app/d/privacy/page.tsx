@@ -23,6 +23,10 @@ export default function Privacy() {
         <p><Link href="/d/anonymity" className="d-link">How anonymity works<Go /></Link></p>
       </section>
       <section>
+        <h2>Emailed codes</h2>
+        <p>When you sign up or change your email, a company called Resend delivers a code to your BRACU address. It sees the address, the code and the time, and keeps its logs for 30 days. It never gets your username or anything you post.</p>
+      </section>
+      <section>
         <h2>What isn&apos;t encrypted</h2>
         <p>A complaint&apos;s board, status, dates and Me too count, and each account&apos;s role and dates. The site sorts and filters by these.</p>
       </section>
@@ -31,8 +35,8 @@ export default function Privacy() {
         <p>One cookie keeps you signed in. It ends after 30 minutes without activity, or 12 hours at most. Your dark mode choice and the posts you hide stay in your browser. There are no adverts or trackers.</p>
       </section>
       <section>
-        <h2>Sign-in attempts</h2>
-        <p>To stop password guessing, the site counts attempts by username and network address. Both are scrambled before they are stored.</p>
+        <h2>Counting attempts</h2>
+        <p>To stop guessing and unwanted emails, the site counts attempts by username, account, email and network address. All are scrambled before they are stored.</p>
       </section>
       <section>
         <h2>What you can&apos;t do yet</h2>

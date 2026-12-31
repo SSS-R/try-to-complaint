@@ -47,8 +47,10 @@ Signing in takes two steps: a password, then a 6-digit code from your authentica
 ### Your own account (best for everyday use)
 
 1. Open http://localhost:3000/d/sign-up and fill in the form. The email must end in `@g.bracu.ac.bd`.
-2. Scan the QR code with your authenticator app and type the code it shows.
-3. Save the 10 recovery codes. You only see them once.
+2. Type the code sent to your email. Without a `RESEND_API_KEY` in `.env.local` no email goes out: the code is printed in the terminal
+   where `npm run dev` is running. You don't need the key.
+3. Scan the QR code with your authenticator app and type the code it shows.
+4. Save the 10 recovery codes. You only see them once.
 
 **A forgotten password can't be reset.** That is on purpose: your password is what proves your posts are yours.
 
@@ -93,6 +95,7 @@ Admins can't post complaints, so keep a student account as well.
 | `DATABASE_URL is not set` or `MASTER_KEY is not set` | `.env.local` is missing, misnamed or in the wrong folder. Fix it, then restart `npm run dev` |
 | `Key details v1 failed its integrity check` | Your `MASTER_KEY` is not the shared one. Copy it again, all on one line |
 | Pages hang for about 5 seconds, then fail with a connection error | Connect Tailscale and check that `noah` is in its device list. If its address there differs from the one in `DATABASE_URL`, use the one Tailscale shows you |
+| `column "email_at" does not exist` | The database is older than the code. Ask Rafi to update its tables |
 | "That code didn't work" | Each code works once per account. Wait for the next one. If it keeps failing, turn on automatic date and time on your phone |
 | "Too many tries" | Wait 15 minutes |
 | `Port 3000 is in use` | The site is already running in another terminal. Close that one, or use the new address it prints |
