@@ -44,7 +44,18 @@ export function parseId(v: unknown) {
 }
 
 export const parseEmail = (v: unknown) => clean(v).toLowerCase();
-export const emailProblem = (email: string) => (/^[a-z0-9._%+-]{1,64}@g\.bracu\.ac\.bd$/.test(email) ? undefined : "Use your @g.bracu.ac.bd address.");
+export const emailProblem = (email: string) => {
+  const at = email.indexOf("@");
+  const plus = email.indexOf("+");
+
+  if (plus !== -1 && at !== -1 && plus < at) {
+    return "Leave out the + and what follows it, up to the @.";
+  }
+
+  return /^[a-z0-9._%-]{1,64}@g\.bracu\.ac\.bd$/.test(email)
+    ? undefined
+    : "Use your @g.bracu.ac.bd address.";
+};
 
 export type DetailErrors = { username?: string; email?: string; phone?: string; department?: string };
 
