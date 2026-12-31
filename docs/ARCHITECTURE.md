@@ -25,7 +25,7 @@ Built and tested 2026-12-24. This describes the code as it is. ❓ marks what st
 | `drbg.ts` | NIST SP 800-90A | every random value |
 | `rsa.ts`, `bigint.ts` | RFC 8017 | **algorithm 1:** RSA-2048 with OAEP |
 | `p256.ts`, `ecc.ts` | ECC on P-256 (formal name: EC-ElGamal), Koblitz encoding | **algorithm 2:** text, 30 bytes per curve point |
-| `totp.ts` | RFC 6238 | second step |
+| `totp.ts` | RFC 6238 | second step, and emailed codes |
 
 - **Only asymmetric encryption.** No AES, no hybrid scheme, no ECIES (which hides AES inside). Long text becomes many ECC
   chunks: slow and bulky on purpose.
@@ -40,7 +40,7 @@ Built and tested 2026-12-24. This describes the code as it is. ❓ marks what st
 | `details` | RSA-2048 | username, email, phone, department, authenticator secret |
 | `content` | P-256 | complaints, replies, status notes, reports |
 | `seal` | HMAC | the MAC on every protected row |
-| `lookup` | HMAC | finding an account by username or email; recovery codes |
+| `lookup` | HMAC | finding an account by username or email; recovery codes; emailed codes |
 
 - **Generate:** on first use, from our own generator.
 - **Store:** in the `keys` table, private parts encrypted under a master RSA key that exists only in `MASTER_KEY`. Each key row has
@@ -74,7 +74,14 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 
 ## 6. Accounts and sessions (`src/auth/`)
 
-- **Sign-up:** details, password (10 or more characters), authenticator app (required), then ten one-time recovery codes.
+- **Sign-up:** details, password (10 or more characters), a code sent to the email, authenticator app (required), then ten one-time
+  recovery codes.
+- **Emailed codes** (`src/auth/email.ts`): 6 digits, for signing up and for changing the address. No code is stored. It is worked out
+  from the `lookup` key, the account, the address and the time, like an authenticator code, so it only fits the account and address it
+  was sent for. It works for 10 to 20 minutes, and asking again within 10 minutes sends the same one. Limits per hour: 5 emails per
+  address and per person, 10 tries per address. An address is claimed by whoever confirms it, so typing someone else's blocks nobody.
+  Accounts from before this (2026-12-31) are not asked for a code.
+- **Email is not a way in.** It never resets a password, so taking over a mailbox doesn't take over an account.
 - **Sign-in:** password, then code. Between the two, the session can do nothing else and lasts 10 minutes. A code works once.
 - **Limits per 15 minutes:** 5 wrong passwords per person and network, 30 per person, 200 per network, 5 wrong codes.
 - **Sessions:** a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-session` over https). The database holds only its
@@ -103,7 +110,9 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 
 ## 8. Before real students use it
 
-Going live is planned for the semester break, after the demo and finals. Plan as of 2026-12-26, nothing set up yet:
+Going live is planned for the semester break, after the demo and finals. Set up on 2026-12-31, but nothing is deployed yet:
+the Vercel project with its four settings, the empty Neon database with its tables, `ttc.indevoria.com`, and Resend for that domain.
+The live settings are in `.env.live` on Rafi's PC; `.env.local` stays on the test database. The plan and what is left:
 
 - **Site** on Vercel and **database** on Neon, both in Singapore. **Domain** on Cloudflare, a subdomain set to "DNS only". **Email codes** through
   Resend, or Cloudflare Email Sending if its paid plan is there anyway.
@@ -113,5 +122,6 @@ Going live is planned for the semester break, after the demo and finals. Plan as
 - A new, empty database with a new `MASTER_KEY`. Never the sample accounts, their password is in this repo.
 - `noah` itself: pending security updates.
 - A copy of the live `MASTER_KEY` somewhere safe and separate from the backups.
-- Proof that the email is real (an emailed code). Today only its ending is checked.
+- `name+2@` still counts as another address, so one mailbox can confirm several accounts.
+- Resend's free plan sends 100 emails a day, which caps new accounts on a busy day.
 - The reverse proxy must set `X-Forwarded-For` itself, because the sign-in limits use its last address.

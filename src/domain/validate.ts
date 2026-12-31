@@ -43,16 +43,20 @@ export function parseId(v: unknown) {
   return Number.isInteger(n) && n > 0 && n <= 2147483647 ? n : null;
 }
 
+export const parseEmail = (v: unknown) => clean(v).toLowerCase();
+export const emailProblem = (email: string) => (/^[a-z0-9._%+-]{1,64}@g\.bracu\.ac\.bd$/.test(email) ? undefined : "Use your @g.bracu.ac.bd address.");
+
 export type DetailErrors = { username?: string; email?: string; phone?: string; department?: string };
 
 export function parseDetails(raw: { username: unknown; email: unknown; phone: unknown; department: unknown }) {
   const values = {
-    username: clean(raw.username), email: clean(raw.email).toLowerCase(), phone: clean(raw.phone).replace(/[\s-]/g, "").replace(/^\+?88(?=01)/, ""),
+    username: clean(raw.username), email: parseEmail(raw.email), phone: clean(raw.phone).replace(/[\s-]/g, "").replace(/^\+?88(?=01)/, ""),
     department: clean(raw.department).replace(/\s+/g, " "),
   };
   const errors: DetailErrors = {};
   if (!/^\w{3,20}$/.test(values.username)) errors.username = "Use 3 to 20 letters, numbers or underscores.";
-  if (!/^[a-z0-9._%+-]{1,64}@g\.bracu\.ac\.bd$/.test(values.email)) errors.email = "Use your @g.bracu.ac.bd address.";
+  const wrong = emailProblem(values.email);
+  if (wrong) errors.email = wrong;
   if (!/^01[3-9]\d{8}$/.test(values.phone)) errors.phone = "Use a Bangladeshi mobile number, like 01712345678.";
   if (values.department.length < 2 || values.department.length > 60) errors.department = "Enter your department.";
   return { values, errors, ok: !Object.keys(errors).length };

@@ -43,6 +43,13 @@
       "when": 1798298680821,
       "tag": "0005_signed_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798728691349,
+      "tag": "0006_email_confirmed",
+      "breakpoints": true
     }
   ]
 }

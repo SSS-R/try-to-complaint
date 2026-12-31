@@ -3,12 +3,18 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { allow, changePassword, checkCode, checkPassword, clearTries, createAccount, finishSetup, updateDetails } from "@/auth/accounts";
+import { allow, changePassword, checkCode, checkPassword, clearTries, confirmEmail, correctEmail, createAccount, emailTaken, finishSetup, updateDetails } from "@/auth/accounts";
 import { currentSession, currentUser, dropCookie, sessionToken, signIn } from "@/auth/current-user";
+import { checkEmailCode, sendEmailCode } from "@/auth/email";
 import { endAll, endSession } from "@/auth/sessions";
-import { parseDetails, passwordProblem, type DetailErrors } from "@/domain/validate";
+import { emailProblem, parseDetails, parseEmail, passwordProblem, type DetailErrors } from "@/domain/validate";
 
 const WAIT = "Too many tries. Wait 15 minutes and try again.";
+const UNSENT = "We couldn't send a code. Try again in a few minutes.";
+const TAKEN = "This email already has an account.";
+const EMAIL_CODE = { wait: "Too many tries. Wait an hour and try again.", wrong: "That code didn't work. Check the digits, or have it sent again." };
+// Where setup starts. The page has to say so when the email could not go out.
+const setupAfterSending = async (id: number, email: string) => ((await sendEmailCode(id, email)) ? "/d/setup" : "/d/setup?mail=failed");
 
 // The last address is the one our own proxy added; anything before it can be made up by the visitor.
 const address = async () => (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
@@ -26,9 +32,9 @@ export async function signUp(_prev: SignUpState, f: FormData): Promise<SignUpSta
   if (!ok || errors.password || errors.again) return { values, errors };
   if (!(await allow(`sign-up ${await address()}`, 20, 60))) return { values, errors: {}, failed: "Too many new accounts from this network. Try again in an hour." };
   const made = await createAccount({ ...values, password });
-  if ("taken" in made) return { values, errors: made.taken === "username" ? { username: "This username is taken." } : { email: "This email already has an account." } };
+  if ("taken" in made) return { values, errors: made.taken === "username" ? { username: "This username is taken." } : { email: TAKEN } };
   await signIn(made.id, "setup", made.author);
-  redirect("/d/setup");
+  redirect(await setupAfterSending(made.id, values.email));
 }
 
 export type SignInState = { username: string; error?: string };
@@ -46,7 +52,7 @@ export async function signInFirst(_prev: SignInState, f: FormData): Promise<Sign
   await clearTries(`${who} ${from}`);
   const stage = found.user.totpAt ? "code" : "setup";
   if (!(await signIn(found.user.id, stage, found.author, (await currentSession())?.id, found.user.password))) return wrong;
-  if (stage === "setup") redirect("/d/setup");
+  if (stage === "setup") redirect(found.user.emailAt ? "/d/setup" : await setupAfterSending(found.user.id, found.user.email));
   redirect("/d/sign-in");
 }
 
@@ -63,11 +69,44 @@ export async function signInSecond(_prev: { error?: string }, f: FormData): Prom
   redirect("/d/home");
 }
 
+export type EmailState = { error?: string; sent?: boolean; email?: string };
+
+async function unconfirmed() {
+  const s = await currentSession();
+  if (s?.stage !== "setup") redirect("/d/sign-in");
+  if (s.user.emailAt) redirect("/d/setup"); // done in another tab
+  return s;
+}
+
+// Sends another code, to a corrected address if the form has one.
+export async function sendCode(_prev: EmailState, f: FormData): Promise<EmailState> {
+  const { user } = await unconfirmed();
+  const email = f.has("email") ? parseEmail(f.get("email")) : user.email;
+  const problem = emailProblem(email) ?? ((await emailTaken(email)) ? TAKEN : undefined);
+  if (problem) return { error: problem, email };
+  if (email !== user.email && !(await correctEmail(user.id, email))) redirect("/d/setup");
+  refresh();
+  return (await sendEmailCode(user.id, email)) ? { sent: true } : { error: UNSENT, email };
+}
+
+export async function confirmAddress(_prev: EmailState, f: FormData): Promise<EmailState> {
+  const s = await unconfirmed();
+  const code = field(f, "code").slice(0, 20);
+  if (!code.trim()) return { error: "Enter the code first." };
+  const result = await checkEmailCode(s.user.id, s.user.email, code);
+  if (result !== "ok") return { error: EMAIL_CODE[result] };
+  if (!(await confirmEmail(s.user))) return { error: `${TAKEN} Use another address, or sign in to that account.` };
+  if (!(await signIn(s.user.id, "setup", s.author, s.id))) redirect("/d/sign-in"); // a new ten minutes for the authenticator app
+  refresh();
+  return {};
+}
+
 export type SetupState = { error?: string; codes?: string[] };
 
 export async function confirmApp(_prev: SetupState, f: FormData): Promise<SetupState> {
   const s = await currentSession();
   if (s?.stage !== "setup") redirect("/d/sign-in");
+  if (!s.user.emailAt) redirect("/d/setup");
   if (!(await allow(`code ${s.user.id}`, 10, 15))) return { error: WAIT };
   const code = field(f, "code").trim();
   if (!/^\d{3}\s?\d{3}$/.test(code)) return { error: "Enter the 6 digits from the app." };
@@ -93,14 +132,25 @@ export async function signOutEverywhere(): Promise<null> {
   redirect("/d/sign-in");
 }
 
-export type ProfileState = { values: SignUpState["values"]; errors: DetailErrors; saved?: boolean };
+// `sentTo` = the new address a code went to. Nothing is saved until that code comes back.
+export type ProfileState = { values: SignUpState["values"]; errors: DetailErrors & { code?: string }; sentTo?: string; saved?: boolean };
 
-export async function saveProfile(_prev: ProfileState, f: FormData): Promise<ProfileState> {
+export async function saveProfile(prev: ProfileState, f: FormData): Promise<ProfileState> {
   const me = await currentUser();
   const { values, errors, ok } = parseDetails({ username: f.get("username"), email: f.get("email"), phone: f.get("phone"), department: f.get("department") });
-  if (!ok) return { values, errors };
-  const taken = await updateDetails(me.id, values);
-  if (taken) return { values, errors: taken === "username" ? { username: "This username is taken." } : { email: "This email already has an account." } };
+  const sentTo = prev.sentTo === values.email ? prev.sentTo : undefined;
+  if (!ok) return { values, errors, sentTo };
+  const moving = values.email !== (await currentSession())!.user.email;
+  if (moving) {
+    if (await emailTaken(values.email)) return { values, errors: { email: TAKEN } };
+    if (!sentTo || f.has("again")) return (await sendEmailCode(me.id, values.email)) ? { values, errors: {}, sentTo: values.email } : { values, errors: { email: UNSENT }, sentTo };
+    const code = field(f, "code").slice(0, 20);
+    if (!code.trim()) return { values, errors: { code: "Enter the code first." }, sentTo };
+    const result = await checkEmailCode(me.id, values.email, code);
+    if (result !== "ok") return { values, errors: { code: EMAIL_CODE[result] }, sentTo };
+  }
+  const taken = await updateDetails(me.id, values, moving);
+  if (taken) return { values, errors: taken === "username" ? { username: "This username is taken." } : { email: TAKEN }, sentTo };
   refresh();
   return { values, errors: {}, saved: true };
 }

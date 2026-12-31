@@ -10,14 +10,20 @@ export function ProfileForm({ joined, values }: { joined: string; values: Profil
   const [s, action, pending] = useActionState<ProfileState, FormData>(saveProfile, { values, errors: {} });
   const form = useRef<HTMLFormElement>(null);
   useErrors(form, s);
-  useAfter(s, () => { if (s.saved) toast("Saved"); });
+  useAfter(s, () => {
+    if (s.saved) toast("Saved");
+    else if (s.sentTo && !Object.keys(s.errors).length) { toast("Code sent"); form.current?.querySelector<HTMLInputElement>("[name=code]")?.focus(); }
+  });
   return (
     <form ref={form} action={action} className="d-form" noValidate>
       <h1 className="d-title-h1">Profile</h1>
       <p className="d-help">Encrypted, and never shown next to a post. You joined on {joined}.</p>
-      <DetailsFields values={s.values} errors={s.errors} />
+      <DetailsFields values={s.values} errors={s.errors}>
+        {s.sentTo && <Field label="Code from the email" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} error={s.errors.code} help={`We sent it to ${s.sentTo}. Your changes are saved once you enter it.`} />}
+      </DetailsFields>
       <div className="d-row">
         <Submit pending={pending} busy="Saving">Save changes</Submit>
+        {s.sentTo && <button name="again" value="1" className="d-link" disabled={pending}>Send it again</button>}
       </div>
     </form>
   );

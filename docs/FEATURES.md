@@ -53,7 +53,7 @@ until it does something.
 | # | Question | Default |
 |---|---|---|
 | D1 | Who can read complaints? | Signed-in students only. The landing page shows sample posts. |
-| D2 | Who can register? | Only `@g.bracu.ac.bd` emails. Proving the address is real needs an emailed code, added before going live. |
+| D2 | Who can register? | Only `@g.bracu.ac.bd` emails, confirmed with an emailed code (built 2026-12-31). |
 | D3 | Do posts wait for approval? | No. They appear at once, and M4 deals with bad ones. |
 | D4 | What if a complaint names a person? | The form warns against it, students can report it, and admins can hide it. |
 | D5 | Does an office (IT, transport) get its own role? | Not now. An admin passes the answer on and the reply names the office. If an office joins later: a role for its own boards that can answer and set a status, nothing else. |

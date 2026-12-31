@@ -18,6 +18,8 @@ const ITERATIONS = 600_000; // OWASP's figure for PBKDF2-HMAC-SHA256
 
 const nameHash = (k: Keyring, username: string) => k.lookup(`username ${username.toLowerCase()}`);
 const mailHash = (k: Keyring, email: string) => k.lookup(`email ${email.toLowerCase()}`);
+const taken = async (column: typeof users.usernameHash | typeof users.emailHash, hash: string, by?: number) =>
+  (await db().select({ id: users.id }).from(users).where(eq(column, hash))).some((u) => u.id !== by);
 
 // One slow PBKDF2 run gives two separate values: `check` is stored to recognise the password, `lock` opens the
 // author secret and is never stored.
@@ -38,18 +40,35 @@ async function unlock(user: Pick<User, "password" | "authorSecret">, password: s
 
 export type NewAccount = Details & { password: string; role?: "student" | "admin"; totp?: Uint8Array; confirmed?: boolean; iterations?: number };
 
-// Which of the two unique things is taken, or the new account.
+// Which of the two unique things is taken, or the new account. The address is only claimed once a code proves it
+// (confirmEmail), so nobody can block someone else by signing up with their email.
 export async function createAccount(a: NewAccount) {
   const author = newAuthorSecret();
   const secrets = await passwordColumns(a.password, author, a.iterations);
-  const k = await keyring();
+  const k = await keyring(), emailHash = mailHash(k, a.email), now = a.confirmed ? new Date() : null;
+  if (await taken(users.emailHash, emailHash)) return { taken: "email" as const };
   const values = {
-    username: a.username, usernameHash: nameHash(k, a.username), email: a.email, emailHash: mailHash(k, a.email), phone: a.phone, department: a.department,
-    ...secrets, totp: b64(a.totp ?? random(20)), totpAt: a.confirmed ? new Date() : null, role: a.role,
+    username: a.username, usernameHash: nameHash(k, a.username), email: a.email, emailHash: now ? emailHash : k.lookup(`unconfirmed ${a.username.toLowerCase()}`), emailAt: now,
+    phone: a.phone, department: a.department, ...secrets, totp: b64(a.totp ?? random(20)), totpAt: now, role: a.role,
   };
   const row = await write((w) => w.add("users", values));
-  if (row) return { id: row.id, author };
-  return { taken: (await db().select({ id: users.id }).from(users).where(eq(users.usernameHash, values.usernameHash))).length ? ("username" as const) : ("email" as const) };
+  return row ? { id: row.id, author } : { taken: "username" as const };
+}
+
+// The two things someone can do before their address is confirmed: correct it, or confirm it. Call confirmEmail after checkEmailCode.
+export async function emailTaken(email: string) {
+  return taken(users.emailHash, mailHash(await keyring(), email));
+}
+export const correctEmail = (userId: number, email: string) => write((w) => w.change("users", userId, { email }, (u) => !u.emailAt && !u.totpAt));
+export async function confirmEmail(user: User) {
+  const emailHash = mailHash(await keyring(), user.email);
+  if (await taken(users.emailHash, emailHash, user.id)) return false;
+  return write(async (w) => {
+    const now = await w.lock("users", user.id);
+    // The address may have been corrected in another tab since the code was checked.
+    if (!now || now.emailAt || w.k.decrypt("details", now.email) !== user.email) return false;
+    return w.change("users", user.id, { emailHash, emailAt: new Date() });
+  });
 }
 
 export async function getUser(id: number) {
@@ -86,7 +105,7 @@ const recoveryHash = (k: Keyring, userId: number, code: string) => k.lookup(`rec
 export async function finishSetup(userId: number) {
   const codes = Array.from({ length: 10 }, () => base32(random(10)).slice(0, 10));
   const done = await write(async (w) => {
-    if (!(await w.change("users", userId, { totpAt: new Date() }, (u) => !u.totpAt))) return false;
+    if (!(await w.change("users", userId, { totpAt: new Date() }, (u) => Boolean(u.emailAt) && !u.totpAt))) return false;
     await w.tx.insert(recoveryCodes).values(codes.map((c) => ({ userId, hash: recoveryHash(w.k, userId, c) })));
     return true;
   });
@@ -97,14 +116,13 @@ export async function recoveryLeft(userId: number) {
 }
 
 // Names each column on purpose: spreading `d` would also store anything extra that came with it.
-export async function updateDetails(userId: number, { username, email, phone, department }: Details) {
+// A new address needs `confirmed`: the person typed the code that was sent to it.
+export async function updateDetails(userId: number, { username, email, phone, department }: Details, confirmed = false) {
   const k = await keyring();
-  const taken = async (column: typeof users.usernameHash | typeof users.emailHash, hash: string) =>
-    (await db().select({ id: users.id }).from(users).where(eq(column, hash))).some((u) => u.id !== userId);
   const [usernameHash, emailHash] = [nameHash(k, username), mailHash(k, email)];
-  if (await taken(users.usernameHash, usernameHash)) return "username" as const;
-  if (await taken(users.emailHash, emailHash)) return "email" as const;
-  if (!(await write((w) => w.change("users", userId, { username, email, phone, department, usernameHash, emailHash })))) throw new Error("The account could not be changed.");
+  if (await taken(users.usernameHash, usernameHash, userId)) return "username" as const;
+  if (await taken(users.emailHash, emailHash, userId)) return "email" as const;
+  if (!(await write((w) => w.change("users", userId, { username, email, phone, department, usernameHash, emailHash, ...(confirmed && { emailAt: new Date() }) }, (u) => confirmed || u.emailHash === emailHash)))) throw new Error("The account could not be changed.");
   return null;
 }
 

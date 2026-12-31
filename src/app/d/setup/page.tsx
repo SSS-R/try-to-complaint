@@ -1,16 +1,28 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import QRCode from "qrcode";
 import { currentSession } from "@/auth/current-user";
 import { base32, unb64 } from "@/crypto/bytes";
 import { Loading, PlainPage } from "../_components/plain-page";
+import { EmailForm } from "./email-form";
 import { SetupForm } from "./setup-form";
 
-export const metadata: Metadata = { title: "Two-step sign-in: Try To Complaint" };
+export const metadata: Metadata = { title: "Finish your account: Try To Complaint" };
 
-export default function Setup() {
-  return <PlainPage><Suspense fallback={<Loading />}><App /></Suspense></PlainPage>;
+export default function Setup({ searchParams }: PageProps<"/d/setup">) {
+  return <PlainPage><Suspense fallback={<Loading />}><Step mail={searchParams.then((q) => q.mail)} /></Suspense></PlainPage>;
+}
+
+// First the emailed code, then the authenticator app.
+async function Step({ mail }: { mail: Promise<string | string[] | undefined> }) {
+  const s = await currentSession();
+  const email = s?.stage === "setup" && !s.user.emailAt && s.user.email;
+  return (
+    <ViewTransition key={email ? "email" : "app"} enter="step" exit="step" default="none">
+      {email ? <EmailForm email={email} failed={(await mail) === "failed"} /> : <App />}
+    </ViewTransition>
+  );
 }
 
 async function App() {
