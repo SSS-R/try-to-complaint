@@ -12,7 +12,7 @@ import { emailProblem, parseDetails, parseEmail, passwordProblem, type DetailErr
 const WAIT = "Too many tries. Wait 15 minutes and try again.";
 const UNSENT = "We couldn't send a code. Try again in a few minutes.";
 const TAKEN = "This email already has an account.";
-const EMAIL_CODE = { wait: "Too many tries. Wait an hour and try again.", wrong: "That code didn't work. Check the digits, or have it sent again." };
+const EMAIL_CODE = { wait: "Too many tries. Wait an hour and try again.", wrong: "That code didn't work. Codes stop working after 90 seconds. Check the digits, or have it sent again." };
 // Where setup starts. The page has to say so when the email could not go out.
 const setupAfterSending = async (id: number, email: string) => ((await sendEmailCode(id, email)) ? "/setup" : "/setup?mail=failed");
 
@@ -118,12 +118,14 @@ export async function confirmApp(_prev: SetupState, f: FormData): Promise<SetupS
   return { codes };
 }
 
-export async function signOut() {
+async function leave(to: string): Promise<never> {
   await endSession(await sessionToken());
   await dropCookie();
   refresh(); // drops pages kept for the Back button
-  redirect("/sign-in");
+  redirect(to);
 }
+export async function signOut() { await leave("/sign-in"); }
+export async function signOutIdle() { await leave("/sign-in?idle=1"); }
 export async function signOutEverywhere(): Promise<null> {
   const me = await currentUser();
   await endAll(me.id);

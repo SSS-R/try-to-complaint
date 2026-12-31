@@ -7,23 +7,25 @@ import { keyring } from "../kms/keys.ts";
 import { allow, clearTries } from "./accounts.ts";
 import { LIVE } from "./cookie.ts";
 
-const LASTS = 10 * 60_000; // at least this long, twice at most, because the last window still counts
+// The code changes every 10 seconds and the last 9 count, so one works for 80 to 90 seconds.
+const STEP = 10_000, COUNT = 9;
 
-async function codeFor(userId: number, email: string, at: number) {
-  return totp(utf8((await keyring()).lookup(`email code ${userId} ${email}`)), Math.floor(at / LASTS));
+async function codesFor(userId: number, email: string, now: number) {
+  const secret = utf8((await keyring()).lookup(`email code ${userId} ${email}`));
+  return Array.from({ length: COUNT }, (_, i) => totp(secret, Math.floor(now / STEP) - i));
 }
 
 // False when it could not be sent, or when this address or person has had enough of them.
 export async function sendEmailCode(userId: number, email: string, now = Date.now()) {
   const free = await Promise.all([allow(`mail to ${email}`, 5, 60), allow(`mail by ${userId}`, 5, 60)]);
-  return !free.includes(false) && send(email, await codeFor(userId, email, now));
+  return !free.includes(false) && send(email, (await codesFor(userId, email, now))[0]);
 }
 
 // Tries are counted per address, so making more accounts doesn't buy more guesses.
 export async function checkEmailCode(userId: number, email: string, code: string, now = Date.now()) {
   const tries = `email code ${email}`;
   if (!(await allow(tries, 10, 60))) return "wait" as const;
-  const typed = utf8(code.replace(/\s/g, "")), codes = await Promise.all([now, now - LASTS].map((at) => codeFor(userId, email, at)));
+  const typed = utf8(code.replace(/\s/g, "")), codes = await codesFor(userId, email, now);
   if (!codes.some((c) => equal(utf8(c), typed))) return "wrong" as const;
   await clearTries(tries);
   return "ok" as const;
@@ -31,7 +33,7 @@ export async function checkEmailCode(userId: number, email: string, code: string
 
 const body = (code: string) => `Your code is ${code}
 
-It works for 10 minutes. Type it on the Try To Complaint page you have open.
+It stops working after 90 seconds. Type it on the Try To Complaint page you have open.
 
 Didn't ask for it? Ignore this email: someone typed your address by mistake.
 Nobody from the site will ever ask you for this code.

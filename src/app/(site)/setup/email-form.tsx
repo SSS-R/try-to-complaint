@@ -22,7 +22,7 @@ export function EmailForm({ email, failed }: { email: string; failed: boolean })
         <h1 className="d-title-h1"><Swap text={title} /></h1>
         {!other && (unsent
           ? <p role="alert">We couldn&apos;t send a code to <strong>{email}</strong>. Try again in a few minutes.</p>
-          : <p className="d-muted">We sent a 6-digit code to <strong>{email}</strong>. If it isn&apos;t there in a minute, look in your spam folder.</p>)}
+          : <p className="d-muted">We sent a 6-digit code to <strong>{email}</strong>. It stops working after 90 seconds. Not there? Look in your spam folder.</p>)}
       </div>
       {other ? (
         <form key="address" action={send} className="d-form" noValidate>

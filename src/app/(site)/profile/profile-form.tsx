@@ -19,7 +19,7 @@ export function ProfileForm({ joined, values }: { joined: string; values: Profil
       <h1 className="d-title-h1">Profile</h1>
       <p className="d-help">Encrypted, and never shown next to a post. You joined on {joined}.</p>
       <DetailsFields values={s.values} errors={s.errors}>
-        {s.sentTo && <Field label="Code from the email" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} error={s.errors.code} help={`We sent it to ${s.sentTo}. Your changes are saved once you enter it.`} />}
+        {s.sentTo && <Field label="Code from the email" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} error={s.errors.code} help={`We sent it to ${s.sentTo}. It stops working after 90 seconds. Your changes are saved once you enter it.`} />}
       </DetailsFields>
       <div className="d-row">
         <Submit pending={pending} busy="Saving">Save changes</Submit>

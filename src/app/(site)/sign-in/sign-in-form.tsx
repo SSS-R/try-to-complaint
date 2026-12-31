@@ -5,13 +5,16 @@ import { signInFirst, signInSecond, signOut, type SignInState } from "../account
 import { Field } from "../_components/field";
 import { Submit, Swap, useErrors } from "../_components/motion";
 
-export function PasswordForm() {
+export function PasswordForm({ idle }: { idle: boolean }) {
   const [s, action, pending] = useActionState<SignInState, FormData>(signInFirst, { username: "" });
   const form = useRef<HTMLFormElement>(null);
   useErrors(form, s, Boolean(s.error));
   return (
     <div className="d-section">
-      <h1 className="d-title-h1">Sign in</h1>
+      <div>
+        <h1 className="d-title-h1">Sign in</h1>
+        {idle && <p role="status">You were signed out after a minute without activity.</p>}
+      </div>
       <form ref={form} action={action} className="d-form" noValidate>
         <Field label="Username" name="username" defaultValue={s.username} autoComplete="username" autoCapitalize="none" spellCheck={false} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />

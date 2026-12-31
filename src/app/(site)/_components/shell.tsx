@@ -3,17 +3,19 @@ import { connection } from "next/server";
 import { Suspense, type ComponentType, type ReactNode } from "react";
 import type { IconProps } from "@phosphor-icons/react";
 import {
-  Bell, CaretUp, CheckCircle, FileText, Gavel, House, List, MagnifyingGlass, Plus,
+  Bell as BellIcon, CaretUp, CheckCircle, FileText, Gavel, House, List, MagnifyingGlass, Plus,
   SidebarSimple, User, X,
 } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/auth/current-user";
 import { countOpenReports } from "@/domain/admin";
 import { BOARDS, STATUS_LABEL, boardName, type BoardSlug } from "@/domain/boards";
 import type { Reader } from "@/auth/author";
-import { countPosts, getInbox, listPosts } from "@/domain/complaints";
+import { countPosts, getInbox, listPosts, type Notice } from "@/domain/complaints";
 import { getOffer } from "@/domain/votes";
+import { Bell } from "./bell";
 import { MobileDrawerBackdrop, NavButton, NavTip } from "./controls";
 import { CreateTab } from "./create-tab";
+import { IdleWatch } from "./idle-watch";
 import { SearchBox } from "./search-box";
 import { ABOUT, Avatar, BOARD_META, BoardIcon, Brand, Go, IconSwap, Skeleton } from "./ui";
 import { homeHref, plural } from "./util";
@@ -37,21 +39,41 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function BellLink({ unread }: { unread: number }) {
-  return (
-    <Link href="/inbox" className="d-iconbtn" aria-label={`Inbox, ${unread} unread`}>
-      <Bell size={22} aria-hidden="true" />
-      {unread > 0 && <span className="d-badge" aria-hidden="true">{unread}</span>}
-    </Link>
-  );
-}
+const BellLink = () => <Link href="/inbox" className="d-iconbtn" aria-label="Notifications"><BellIcon size={22} aria-hidden="true" /></Link>;
 
 // Shell parts that depend on who is asking. Each renders in its own <Suspense>, with the student version as the wait state.
 async function InboxBell() {
   const me = await currentUser();
   if (me.admin) return null;
   const [items, offer] = await Promise.all([getInbox(me), getOffer(me.id)]);
-  return <BellLink unread={items.filter((n) => n.unread).length + (offer && !offer.accepted ? 1 : 0)} />;
+  const fresh = items.filter((n) => n.unread), asked = Boolean(offer && !offer.accepted);
+  return (
+    <Bell unread={fresh.length} offer={asked ? 1 : 0} newest={items[0]?.key}>
+      {asked && <ul><Notification href="/inbox" icon={<Gavel size={22} aria-hidden="true" />} text="The admins want to make you an admin" more="Answer in your inbox." /></ul>}
+      <Notifications title="New" items={fresh} />
+      <Notifications title="Earlier" items={items.filter((n) => !n.unread).slice(0, Math.max(0, 5 - fresh.length))} />
+      {!items.length && !asked && <p className="d-muted">Nothing yet. When an admin replies or the status of one of your complaints changes, it shows up here.</p>}
+    </Bell>
+  );
+}
+function Notifications({ title, items }: { title: string; items: Notice[] }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <h3 className="d-note">{title}</h3>
+      <ul>{items.map((n) => <Notification key={n.key} href={`/c/${n.post.id}`} icon={<BoardIcon slug={n.post.board} />} text={n.text} more={n.excerpt} ago={n.ago} />)}</ul>
+    </div>
+  );
+}
+function Notification({ href, icon, text, more, ago }: { href: string; icon: ReactNode; text: string; more?: string | null; ago?: string }) {
+  return (
+    <li>
+      <Link href={href} className="d-pop-row">
+        {icon}
+        <span className="d-note-t"><strong>{text}</strong>{more && <span className="d-muted d-clamp">{more}</span>}{ago && <span className="d-note">{ago}</span>}</span>
+      </Link>
+    </li>
+  );
 }
 
 const NewButton = () => <Link href="/new" className="d-btn d-btn-primary d-btn-sm d-newbtn"><Plus size={16} weight="bold" aria-hidden="true" />New complaint</Link>;
@@ -73,7 +95,7 @@ function StudentTabs({ nav }: { nav?: Nav }) {
       {nav === "new"
         ? <Link href="/new" className="d-tab d-tab-create" aria-current="page"><span className="d-tab-plus" aria-hidden="true"><Plus size={24} weight="bold" /></span>Create</Link>
         : <CreateTab />}
-      <Tab href="/inbox" Icon={Bell} label="Inbox" on={nav === "inbox"} />
+      <Tab href="/inbox" Icon={BellIcon} label="Inbox" on={nav === "inbox"} />
     </>
   );
 }
@@ -127,6 +149,7 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
   const inHome = nav === "home" || nav === "resolved" || nav === "mine";
   return (
     <div className="d-app">
+      <IdleWatch />
       <header className="d-top">
         <NavButton kind="drawer" className="d-iconbtn d-burger-btn" label="Menu"><IconSwap><List size={22} /><X size={22} /></IconSwap></NavButton>
         <Brand href="/home" />
@@ -134,7 +157,7 @@ export function Shell({ nav, board, aboutBoard, q, children }: { nav?: Nav; boar
         <div className="d-top-r">
           <NavButton kind="search" className="d-iconbtn d-search-btn" label="Search"><IconSwap><MagnifyingGlass size={22} /><X size={22} /></IconSwap></NavButton>
           <Suspense fallback={<NewButton />}><StudentOnly><NewButton /></StudentOnly></Suspense>
-          <Suspense fallback={<BellLink unread={0} />}><InboxBell /></Suspense>
+          <Suspense fallback={<BellLink />}><InboxBell /></Suspense>
           <Link href="/profile" className="d-me" aria-label="Profile"><Avatar size={32} /></Link>
         </div>
       </header>

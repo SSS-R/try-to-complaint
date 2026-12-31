@@ -14,7 +14,8 @@ import { forgetKeys, keyring } from "@/kms/keys";
 import { ME } from "@/mock/data";
 import * as a from "./accounts";
 import { authorKey, lockAuthor, newAuthorSecret, wroteIt } from "./author";
-import { countOthers, endAll, endSession, readSession, startSession, IDLE, LONGEST } from "./sessions";
+import { IDLE } from "./idle";
+import { countOthers, endAll, endSession, readSession, startSession, LONGEST } from "./sessions";
 
 const start = async (...of: Parameters<typeof startSession>) => (await startSession(...of))!;
 
@@ -110,7 +111,9 @@ describe("sessions", () => {
     expect(JSON.stringify(await db.select().from(sessions))).not.toContain(token);
     expect(await readSession(token.replace(/^./, (x) => (x === "A" ? "B" : "A")))).toBeNull();
     expect(await readSession("")).toBeNull();
-    expect(await readSession(token, Date.now() + IDLE + 1000)).toBeNull();
+    expect(await readSession(token, Date.now() + IDLE - 1000)).not.toBeNull(); // which also counts as being active
+    expect(await readSession(token, Date.now() + 2 * IDLE - 2000)).not.toBeNull();
+    expect(await readSession(token, Date.now() + 3 * IDLE + 6000)).toBeNull();
     await db.update(sessions).set({ seenAt: new Date(Date.now() + LONGEST) }); // busy all day, so only the age can end it
     expect(await readSession(token, Date.now() + LONGEST - 1000)).not.toBeNull();
     expect(await readSession(token, Date.now() + LONGEST + 1000)).toBeNull();
@@ -123,6 +126,7 @@ describe("sessions", () => {
     const { id, author } = await make1();
     const half = await start(id, "code", author);
     const s = (await readSession(half))!;
+    expect(await readSession(half, Date.now() + 9 * 60_000)).not.toBeNull(); // the idle minute is only for people who are signed in
     expect(await readSession(half, Date.now() + 11 * 60_000)).toBeNull();
     const full = await start(id, "full", s.author, s.id);
     expect(await readSession(half)).toBeNull();
@@ -131,6 +135,19 @@ describe("sessions", () => {
 });
 
 describe("a sign-in that is halfway", () => {
+  test("isn't cleared away when someone else signs in a few minutes later, but an idle session is", async () => {
+    const { id, author } = await make1();
+    const half = await start(id, "setup", author), idle = await start(id, "full", author), here = await start(id, "full", author);
+    const mine = (await readSession(here))!;
+    expect(await countOthers(id, mine.id)).toBe(1);
+    await db.update(sessions).set({ seenAt: new Date(Date.now() - 5 * 60_000) });
+    expect(await countOthers(id, mine.id)).toBe(0);
+    await start(id, "full", author);
+    expect(await readSession(half)).not.toBeNull();
+    expect(await db.select().from(sessions)).toHaveLength(2); // the half one and the new one
+    expect(await readSession(idle)).toBeNull();
+  });
+
   test("can't finish after signing out everywhere", async () => {
     const { id, author } = await make1();
     const s = (await readSession(await start(id, "code", author)))!;

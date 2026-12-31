@@ -21,7 +21,7 @@ beforeEach(async () => {
 }, 60_000);
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-const EMAIL = "rahim@g.bracu.ac.bd", MIN = 60_000, NOW = Date.UTC(2027, 0, 1, 12, 0, 0);
+const EMAIL = "rahim@g.bracu.ac.bd", NOW = Date.UTC(2027, 0, 1, 12, 0, 0);
 const signUp = async (username: string, email = EMAIL) => {
   const r = await a.createAccount({ username, email, phone: "01712345678", department: "CSE", password: "correct horse", iterations: 10 });
   if ("taken" in r) throw new Error(r.taken);
@@ -30,15 +30,16 @@ const signUp = async (username: string, email = EMAIL) => {
 const user = async (id: number) => (await a.getUser(id))!;
 const send = async (id: number, email = EMAIL, at = NOW) => { expect(await sendEmailCode(id, email, at)).toBe(true); return /\d{6}/.exec(mails.at(-1)!.text)![0]; };
 
-test("the right code confirms, with or without a space, for ten minutes at least and twenty at most", async () => {
+test("the right code confirms, with or without a space, for 80 seconds at least and 90 at most", async () => {
   const id = await signUp("rahim"), code = await send(id);
   expect(mails[0].to).toEqual([EMAIL]);
   expect(JSON.stringify(mails)).not.toMatch(/"[^"]*rahim(?!@)/); // the username is not in it
   expect(await checkEmailCode(id, EMAIL, `${code.slice(0, 3)} ${code.slice(3)}`, NOW)).toBe("ok");
-  expect(await checkEmailCode(id, EMAIL, code, NOW + 19 * MIN)).toBe("ok");
-  expect(await checkEmailCode(id, EMAIL, code, NOW + 20 * MIN)).toBe("wrong");
-  const late = await send(id, EMAIL, NOW + 9 * MIN + 59_000); // sent just before a new window starts
-  expect(await checkEmailCode(id, EMAIL, late, NOW + 19 * MIN + 58_000)).toBe("ok");
+  expect(await checkEmailCode(id, EMAIL, code, NOW + 89_999)).toBe("ok");
+  expect(await checkEmailCode(id, EMAIL, code, NOW + 90_000)).toBe("wrong");
+  const late = await send(id, EMAIL, NOW + 9_999); // sent just before the code changes
+  expect(await checkEmailCode(id, EMAIL, late, NOW + 89_999)).toBe("ok");
+  expect(await checkEmailCode(id, EMAIL, late, NOW + 99_999)).toBe("wrong");
 });
 
 test("a code only fits the account and the address it was sent for", async () => {
