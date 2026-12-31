@@ -11,7 +11,6 @@ web
 Next.js 16 (App Router) + TypeScript, Tailwind CSS v4, PostgreSQL + Drizzle. Chosen by the
 group on 2026-12-13 because from-scratch hashing is ~145× faster in JS than in pure Python
 (see FINDINGS.md). It will be self-hosted on the home server `noah` after the course demo.
-The full technical design is in docs/ARCHITECTURE.md.
 
 ## Users
 

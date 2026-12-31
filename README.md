@@ -5,9 +5,6 @@ An anonymous campus complaint portal, our CSE447 lab project. Unofficial, not ru
 | Read this | For |
 |---|---|
 | [SETUP.md](SETUP.md) | running it on your PC and signing in |
-| [docs/HANDBOOK.md](docs/HANDBOOK.md) | understanding the code when you know Python and not TypeScript |
-| [docs/FEATURES.md](docs/FEATURES.md) | what it does and the build order |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the crypto, keys, accounts and data fit together |
 | [FINDINGS.md](FINDINGS.md), [CREDITS.md](CREDITS.md) | what we learned, what we borrowed |
 
 ## Run it

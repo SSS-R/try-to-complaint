@@ -43,3 +43,4 @@ next-env.d.ts
 # kept on this PC: screenshots of other sites, private notes
 /.impeccable/
 /cse447-lab-project.md
+/docs/
