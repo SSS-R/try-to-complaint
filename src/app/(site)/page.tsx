@@ -32,7 +32,7 @@ export default function Landing() {
           <div className="d-wrap d-hero-in">
             <div className="d-hero-copy d-arrive">
               <h1><Words>Your campus problems, out loud, without your name</Words></h1>
-              <p className="d-lead">Post where the whole campus can read it. Press Me too when it happens to you as well.</p>
+              <p className="d-lead">Post where the whole campus can read it. Press US when it happens to you as well.</p>
               <div className="d-row">
                 <Link href="/sign-up" className="d-btn d-btn-primary">Create an account</Link>
                 <Link href="/anonymity" className="d-btn">How anonymity works<Go /></Link>
@@ -43,7 +43,7 @@ export default function Landing() {
                 <h2 className="d-title">{LOUD.title}</h2>
                 <p className="d-excerpt">{LOUD.body}</p>
                 <div className="d-actions">
-                  <label className="d-btn-sq d-metoo"><input type="checkbox" autoComplete="off" /><IconSwap><HandHeart size={18} /><HandHeart size={18} weight="fill" /></IconSwap>Me too</label>
+                  <label className="d-btn-sq d-metoo"><input type="checkbox" autoComplete="off" /><IconSwap><HandHeart size={18} /><HandHeart size={18} weight="fill" /></IconSwap>US</label>
                   <span className="d-note d-off">{LOUD.meToo} students</span>
                   <span className="d-note d-on">You and {LOUD.meToo} others</span>
                 </div>

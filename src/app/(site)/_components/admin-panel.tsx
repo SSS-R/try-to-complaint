@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { STATUSES, STATUS_LABEL, type Status } from "@/domain/boards";
 import { LIMITS } from "@/domain/validate";
 import { saveStatus } from "../admin/actions";
@@ -10,16 +10,17 @@ import { toast } from "./toast";
 import { FAILED } from "./util";
 
 // On the complaint page, for admins only. The server checks the role again on every press.
-export function AdminPanel({ id, status, hidden }: { id: number; status: Status; hidden: boolean }) {
+export function AdminPanel({ id: cid, status, hidden }: { id: number; status: Status; hidden: boolean }) {
   const next = STATUSES.filter((s) => s !== status && s !== "submitted");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
+  const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState<Status>("resolved");
   const save = async () => {
     const f = new FormData(form.current!);
-    const error = await saveStatus(id, status, String(f.get("to")), String(f.get("note"))).catch(() => FAILED);
+    const error = await saveStatus(cid, status, String(f.get("to")), String(f.get("note"))).catch(() => FAILED);
     if (error) return error;
     setMsg("");
     toast("Status updated");
@@ -42,16 +43,16 @@ export function AdminPanel({ id, status, hidden }: { id: number; status: Status;
   };
   return (
     <section className="d-panel" aria-labelledby="ad-h">
-      <div className="d-panel-h"><h2 id="ad-h" className="d-ph2">Admin</h2><HideButton cid={id} hidden={hidden} /></div>
-      <form ref={form} className="d-form" onSubmit={submit}>
+      <div className="d-panel-h"><h2 id="ad-h" className="d-ph2">Admin</h2><HideButton cid={cid} hidden={hidden} /></div>
+      <form ref={form} className="d-form" onSubmit={submit} onInput={() => setMsg("")}>
         <div className="d-field">
-          <label className="d-label" htmlFor="to">Change status to</label>
-          <select key={status} id="to" name="to" className="d-input">{next.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
+          <label className="d-label" htmlFor={`${id}-to`}>Change status to</label>
+          <select key={status} id={`${id}-to`} name="to" className="d-input">{next.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
         </div>
         <div className="d-field">
-          <label className="d-label" htmlFor="note">Note</label>
-          <textarea id="note" name="note" className="d-input d-short" maxLength={LIMITS.note} aria-describedby="note-h" />
-          <p id="note-h" className="d-help">Everyone can read it. Needed when you reject.</p>
+          <label className="d-label" htmlFor={`${id}-note`}>Note</label>
+          <textarea id={`${id}-note`} name="note" className="d-input d-short" maxLength={LIMITS.note} aria-describedby={`${id}-help`} />
+          <p id={`${id}-help`} className="d-help">Everyone can read it. Needed when you reject.</p>
         </div>
         <div className="d-row">
           <Submit pending={pending} busy="Saving">Save status</Submit>

@@ -28,11 +28,11 @@ export default function Privacy() {
       </section>
       <section>
         <h2>What isn&apos;t encrypted</h2>
-        <p>A complaint&apos;s board, status, dates and Me too count, and each account&apos;s role and dates. The site sorts and filters by these.</p>
+        <p>A complaint&apos;s board, status, dates and US count, and each account&apos;s role and dates. The site sorts and filters by these.</p>
       </section>
       <section>
         <h2>Cookies and your browser</h2>
-        <p>One cookie keeps you signed in. It ends after 30 minutes without activity, or 12 hours at most. Your dark mode choice and the posts you hide stay in your browser. There are no adverts or trackers.</p>
+        <p>One cookie keeps you signed in. It ends after a minute without activity, or 12 hours at most. Your dark mode choice, the posts you hide and the time you were last active stay in your browser. There are no adverts or trackers.</p>
       </section>
       <section>
         <h2>Counting attempts</h2>

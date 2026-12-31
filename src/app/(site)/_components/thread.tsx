@@ -13,7 +13,7 @@ import { countReplies, plural } from "./util";
 // Same as MAX_DEPTH in src/domain/complaints.ts, which enforces it. That file is server-only.
 const DEEPEST = 4;
 
-function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; depth: number; admin: boolean; closed: boolean }) {
+function Node({ r, cid, depth, admin, closed, paused }: { r: ReplyNode; cid: number; depth: number; admin: boolean; closed: boolean; paused: boolean }) {
   const reporting = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(true);
   const [replying, setReplying] = useState(false);
@@ -31,7 +31,7 @@ function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; dep
         </div>
         <p className={r.body ? "d-c-body" : "d-muted"}>{r.body || (r.damaged ? "This reply failed its integrity check, so its text is withheld." : "This reply was hidden by an admin.")}</p>
         <div className="d-c-actions">
-          {depth < DEEPEST && !closed && !r.hidden && <button type="button" className="d-tbtn" aria-expanded={replying} onClick={() => setReplying(!replying)}>Reply</button>}
+          {depth < DEEPEST && !closed && !paused && !r.hidden && <button type="button" className="d-tbtn" aria-expanded={replying} onClick={() => setReplying(!replying)}>Reply</button>}
           <ShareButton id={`${cid}#r${r.id}`} text />
           {n > 0 && <button type="button" className="d-tbtn" aria-expanded={open} onClick={() => setOpen(!open)}><Swap text={`${open ? "Hide" : "Show"} ${plural(n, "reply", "replies")}`} /></button>}
           {admin && <HideButton cid={cid} replyId={r.id} hidden={r.hidden} className="d-tbtn" />}
@@ -53,7 +53,7 @@ function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; dep
             exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            {kids.map((k) => <Node key={k.id} r={k} cid={cid} depth={depth + 1} admin={admin} closed={closed} />)}
+            {kids.map((k) => <Node key={k.id} r={k} cid={cid} depth={depth + 1} admin={admin} closed={closed} paused={paused} />)}
           </motion.ul>
         )}
       </AnimatePresence>
@@ -61,6 +61,6 @@ function Node({ r, cid, depth, admin, closed }: { r: ReplyNode; cid: number; dep
   );
 }
 
-export function Thread({ replies, cid, admin, closed }: { replies: ReplyNode[]; cid: number; admin: boolean; closed: boolean }) {
-  return <ul className="d-thread">{replies.map((r) => <Node key={r.id} r={r} cid={cid} depth={0} admin={admin} closed={closed} />)}</ul>;
+export function Thread({ replies, cid, admin, closed, paused }: { replies: ReplyNode[]; cid: number; admin: boolean; closed: boolean; paused: boolean }) {
+  return <ul className="d-thread">{replies.map((r) => <Node key={r.id} r={r} cid={cid} depth={0} admin={admin} closed={closed} paused={paused} />)}</ul>;
 }

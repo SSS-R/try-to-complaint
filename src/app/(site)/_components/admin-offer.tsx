@@ -13,7 +13,7 @@ export async function AdminOffer() {
       <h2 id="offer-h" className="d-ph2">{offer.accepted ? "You agreed to become an admin" : "The admins want to make you an admin"}</h2>
       <p>{offer.accepted
         ? "Now every admin has to say yes. If they do, you're signed out once and come back as an admin."
-        : "You would answer complaints, change their status and hide posts. You could no longer post, press Me too, or edit and withdraw the complaints you already have. Those stay up."}</p>
+        : "You would answer complaints, change their status and hide posts. You could no longer post, press US, or edit and withdraw the complaints you already have. Those stay up."}</p>
       <p className="d-note">Closes {offer.closes}.</p>
       <div className="d-row">
         {!offer.accepted && <ConfirmButton label="Accept" className="d-btn d-btn-primary" title="Become an admin?" text="Your complaints stay up without your name, but you can't edit or withdraw them as an admin." go="Accept" run={answerAdminOffer.bind(null, true)} />}

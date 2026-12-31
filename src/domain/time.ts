@@ -15,3 +15,9 @@ export function shortDate(at: string | Date) {
   const d = new Date(new Date(at).getTime() + 6 * 3600_000);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
+
+// 8 Jan, 3:05 pm, in Dhaka.
+export function shortTime(at: string | Date) {
+  const d = new Date(new Date(at).getTime() + 6 * 3600_000), h = d.getUTCHours();
+  return `${shortDate(at)}, ${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}

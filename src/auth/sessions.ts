@@ -1,5 +1,5 @@
 // Sessions, without JWT: a random token in the cookie, its SHA-256 in the database.
-import { and, eq, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { b64, unb64 } from "../crypto/bytes.ts";
 import { random } from "../crypto/drbg.ts";
 import { sha256 } from "../crypto/sha256.ts";
@@ -9,12 +9,13 @@ import { intact, open, write } from "../db/sealed.ts";
 import { keyring } from "../kms/keys.ts";
 import { lockAuthor, unlockAuthor } from "./author.ts";
 import { endSessions, type User } from "./accounts.ts";
+import { IDLE } from "./idle.ts";
 
 export type Stage = "setup" | "code" | "full"; // password only: authenticator app not set up / code still needed / signed in
 export type Session = { id: number; stage: Stage; user: User; author: Uint8Array };
 
 const MINUTE = 60_000;
-export const IDLE = 30 * MINUTE;
+const SLACK = 5_000; // the last activity is written down at most this often, so it can be this much out of date
 export const LONGEST = 12 * 60 * MINUTE;
 const HALFWAY = 10 * MINUTE; // to finish the second step
 
@@ -30,7 +31,11 @@ export async function startSession(userId: number, stage: Stage, author: Uint8Ar
     const user = await w.lock("users", userId);
     if (!user || user.disabledAt || (password !== undefined && user.password !== password)) return null;
     const now = Date.now();
-    await w.tx.delete(sessions).where(or(lt(sessions.seenAt, new Date(now - IDLE)), lt(sessions.createdAt, new Date(now - LONGEST))));
+    await w.tx.delete(sessions).where(or(
+      and(eq(sessions.stage, "full"), lt(sessions.seenAt, new Date(now - IDLE - SLACK))),
+      and(ne(sessions.stage, "full"), lt(sessions.createdAt, new Date(now - HALFWAY))),
+      lt(sessions.createdAt, new Date(now - LONGEST)),
+    ));
     const old = replaces === undefined ? [] : await w.tx.delete(sessions).where(eq(sessions.id, replaces)).returning({ id: sessions.id });
     if (stage === "full" && replaces !== undefined && !old.length) return null;
     await w.add("sessions", { tokenHash: b64(sha256(token)), userId, stage, authorSecret: lockAuthor(author, token), createdAt: new Date(now), seenAt: new Date(now) });
@@ -48,8 +53,9 @@ export async function readSession(token: string, now = Date.now()): Promise<Sess
   const { s, u } = row;
   const user = open(k, "users", u);
   const age = now - s.createdAt.getTime(), idle = now - s.seenAt.getTime();
-  if (!user || user.disabledAt || idle > IDLE || age > (s.stage === "full" ? LONGEST : HALFWAY)) return null;
-  if (s.stage === "full" && idle > MINUTE) await db().update(sessions).set({ seenAt: new Date(now) }).where(eq(sessions.id, s.id));
+  const over = s.stage === "full" ? idle > IDLE + SLACK || age > LONGEST : age > HALFWAY; // connecting an app takes longer than a minute
+  if (!user || user.disabledAt || over) return null;
+  if (s.stage === "full" && idle > SLACK) await db().update(sessions).set({ seenAt: new Date(now) }).where(eq(sessions.id, s.id));
   return { id: s.id, stage: s.stage, user, author: unlockAuthor(s.authorSecret, unb64(token)) };
 }
 
@@ -61,5 +67,5 @@ export const endAll = (userId: number) => write(async (w) => {
   await endSessions(w, userId);
 });
 export async function countOthers(userId: number, id: number) {
-  return (await db().select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, userId), eq(sessions.stage, "full"), sql`${sessions.id} <> ${id}`))).length;
+  return (await db().select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, userId), eq(sessions.stage, "full"), gt(sessions.seenAt, new Date(Date.now() - IDLE - SLACK)), sql`${sessions.id} <> ${id}`))).length;
 }

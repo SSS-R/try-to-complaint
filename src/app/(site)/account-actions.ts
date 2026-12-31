@@ -12,7 +12,7 @@ import { emailProblem, parseDetails, parseEmail, passwordProblem, type DetailErr
 const WAIT = "Too many tries. Wait 15 minutes and try again.";
 const UNSENT = "We couldn't send a code. Try again in a few minutes.";
 const TAKEN = "This email already has an account.";
-const EMAIL_CODE = { wait: "Too many tries. Wait an hour and try again.", wrong: "That code didn't work. Check the digits, or have it sent again." };
+const EMAIL_CODE = { wait: "Too many tries. Wait an hour and try again.", wrong: "That code didn't work. Codes stop working after 90 seconds. Check the digits, or have it sent again." };
 // Where setup starts. The page has to say so when the email could not go out.
 const setupAfterSending = async (id: number, email: string) => ((await sendEmailCode(id, email)) ? "/setup" : "/setup?mail=failed");
 
@@ -56,13 +56,14 @@ export async function signInFirst(_prev: SignInState, f: FormData): Promise<Sign
   redirect("/sign-in");
 }
 
+const BAD_CODE = "That code didn't work. Codes change every 30 seconds and work once.";
 export async function signInSecond(_prev: { error?: string }, f: FormData): Promise<{ error?: string }> {
   const s = await currentSession();
   if (s?.stage !== "code") redirect("/sign-in");
   const code = field(f, "code").slice(0, 20);
   if (!code.trim()) return { error: "Enter the code first." };
   if (!(await allow(`code ${s.user.id}`, 5, 15))) return { error: WAIT };
-  if (!(await checkCode(s.user, code))) return { error: "That code didn't work. Codes change every 30 seconds and work once." };
+  if (!(await checkCode(s.user, code))) return { error: BAD_CODE };
   await clearTries(`code ${s.user.id}`);
   if (!(await signIn(s.user.id, "full", s.author, s.id))) redirect("/sign-in"); // called off, so start again
   refresh();
@@ -118,12 +119,14 @@ export async function confirmApp(_prev: SetupState, f: FormData): Promise<SetupS
   return { codes };
 }
 
-export async function signOut() {
+async function leave(to: string): Promise<never> {
   await endSession(await sessionToken());
   await dropCookie();
   refresh(); // drops pages kept for the Back button
-  redirect("/sign-in");
+  redirect(to);
 }
+export async function signOut() { await leave("/sign-in"); }
+export async function signOutIdle() { await leave("/sign-in?idle=1"); }
 export async function signOutEverywhere(): Promise<null> {
   const me = await currentUser();
   await endAll(me.id);
@@ -155,15 +158,18 @@ export async function saveProfile(prev: ProfileState, f: FormData): Promise<Prof
   return { values, errors: {}, saved: true };
 }
 
-export type PasswordState = { errors: { current?: string; password?: string; again?: string }; saved?: boolean };
+export type PasswordState = { errors: { current?: string; password?: string; again?: string; app?: string }; saved?: boolean };
 
 export async function savePassword(_prev: PasswordState, f: FormData): Promise<PasswordState> {
   const me = await currentUser(), s = (await currentSession())!;
   const next = field(f, "password"), problem = passwordProblem(next, s.user.username);
   if (problem) return { errors: { password: problem } };
   if (next !== field(f, "again")) return { errors: { again: "The two passwords are different." } };
+  const code = field(f, "app").slice(0, 20);
+  if (!code.trim()) return { errors: { app: "Enter the code first." } };
   if (!(await allow(`change ${me.id}`, 5, 15))) return { errors: { current: WAIT } };
-  if (!(await changePassword(s.user, field(f, "current").slice(0, 200), next, me.sessionId))) return { errors: { current: "This is not your current password." } };
+  const wrong = await changePassword(s.user, field(f, "current").slice(0, 200), code, next, me.sessionId);
+  if (wrong) return { errors: wrong === "code" ? { app: BAD_CODE } : { current: "This is not your current password." } };
   await clearTries(`change ${me.id}`);
   refresh();
   return { errors: {}, saved: true };

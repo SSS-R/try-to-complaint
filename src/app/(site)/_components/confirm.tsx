@@ -36,7 +36,7 @@ export function ConfirmDialog({ dialog, title, text, go, run, note }: Ask & { di
   };
   return (
       <dialog ref={dialog} className="d-dialog" aria-labelledby={`${id}-t`} onClose={() => setMsg("")}>
-        <form onSubmit={submit} className="d-stack">
+        <form onSubmit={submit} onInput={() => setMsg("")} className="d-stack">
           <h2 id={`${id}-t`} className="d-h2">{title}</h2>
           <p>{text}</p>
           {note && (

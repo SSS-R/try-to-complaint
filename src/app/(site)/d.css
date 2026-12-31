@@ -145,6 +145,8 @@
 .dir-d .d-toast button { min-height: 40px; margin-right: -8px; padding: 0 8px; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dir-d .d-toast button:focus-visible { outline-color: var(--page); }
 
+.dir-d .d-count { font-variant-numeric: tabular-nums; }
+
 /* icons and avatars */
 .dir-d .d-bi { flex: none; }
 .dir-d .d-avatar { display: inline-grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--muted); flex: none; }
@@ -180,6 +182,15 @@
 .dir-d :is(.d-newbtn, .d-me, .d-collapse-btn) { display: none; }
 .dir-d .d-badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--page); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
 .dir-d .d-me { place-items: center; width: 40px; height: 40px; }
+
+/* notifications: drops out of the bell, which always sits in the same corner because the top bar is sticky. Leaves faster than it arrives. */
+.dir-d .d-pop { position: fixed; inset: 60px 8px auto auto; width: min(380px, calc(100vw - 16px)); max-height: min(600px, calc(100svh - 140px)); margin: 0; padding: 16px; overflow-y: auto; scrollbar-width: thin; background: var(--page); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); opacity: 0; transform: scale(0.96); transform-origin: calc(100% - 24px) 0; transition: opacity 0.09s, transform 0.09s var(--out), overlay 0.09s allow-discrete, display 0.09s allow-discrete; }
+.dir-d .d-pop:popover-open { display: grid; gap: 14px; opacity: 1; transform: none; transition-duration: 0.2s; }
+@starting-style { .dir-d .d-pop:popover-open { opacity: 0; transform: scale(0.96); } }
+.dir-d .d-pop h3 { font-weight: 700; }
+.dir-d .d-pop-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; margin: 0 -8px; padding: 10px 8px; border-radius: var(--r); text-decoration: none; }
+.dir-d .d-pop-row:hover { background: var(--soft); }
+.dir-d .d-pop-row strong { line-height: 1.35; }
 
 /* sidebar: slide-over drawer on mobile/tablet, sticky rail on desktop. Collapsed, it keeps the icons and one tooltip travels between them. */
 .dir-d .d-body { position: relative; }
@@ -318,6 +329,7 @@
 .dir-d :is(:checked + .d-tick, [aria-checked="true"] > .d-tick) path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 0.3s var(--out), opacity 0s; }
 .dir-d .d-opt .d-tick { width: 24px; height: 24px; }
 .dir-d .d-codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; }
+.dir-d .d-keep { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dir-d .d-qr { justify-self: center; border-radius: var(--r); background: #fff; }
 .dir-d .d-manual summary { cursor: pointer; font-size: 14px; font-weight: 700; }
 .dir-d .d-manual .d-mono { overflow-wrap: anywhere; }
@@ -491,6 +503,7 @@
   .dir-d .d-phone { display: none; }
   .dir-d .d-top-r { margin-right: 0; }
   .dir-d .d-toasts { bottom: 32px; }
+  .dir-d .d-pop { inset: 64px 16px auto auto; max-height: min(600px, calc(100svh - 80px)); transform-origin: calc(100% - 64px) 0; }
   .dir-d .d-top { flex-wrap: nowrap; padding: 0 16px 0 22px; height: 64px; gap: 12px; }
   .dir-d .d-top .d-brand { width: 242px; flex: none; }
   .dir-d .d-search, .dir-d .d-app[data-search] .d-search { display: flex; order: 0; flex: none; width: 420px; max-width: 100%; }

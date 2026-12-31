@@ -127,14 +127,16 @@ export async function updateDetails(userId: number, { username, email, phone, de
 }
 
 // New salt, new hash, and the author secret locked again under the new password. Ends every other session.
-export async function changePassword(user: User, current: string, next: string, keepSession: number, iterations?: number) {
+// Returns what was wrong, or null. The code comes second, so a mistyped password doesn't use it up.
+export async function changePassword(user: User, current: string, code: string, next: string, keepSession: number, iterations?: number) {
   const author = await unlock(user, current);
-  if (!author) return false;
+  if (!author) return "current" as const;
+  if (!(await checkCode(user, code))) return "code" as const;
   const secrets = await passwordColumns(next, author, iterations);
   return write(async (w) => {
-    if (!(await w.change("users", user.id, secrets, (u) => u.password === user.password))) return false;
+    if (!(await w.change("users", user.id, secrets, (u) => u.password === user.password))) return "current" as const; // changed on another device meanwhile
     await w.tx.delete(sessions).where(and(eq(sessions.userId, user.id), sql`${sessions.id} <> ${keepSession}`));
-    return true;
+    return null;
   });
 }
 // Lock or change the account's row first, see startSession.

@@ -4,8 +4,10 @@ import { ArrowLeft, EyeSlash } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/auth/current-user";
 import { boardName } from "@/domain/boards";
 import { getPost, getReplies } from "@/domain/complaints";
+import { pausedUntil } from "@/domain/pause";
 import { parseId } from "@/domain/validate";
 import { AdminPanel } from "../../_components/admin-panel";
+import { Paused } from "../../_components/paused";
 import { PostCard } from "../../_components/post-card";
 import { ReplyForm } from "../../_components/reply-form";
 import { Shell } from "../../_components/shell";
@@ -18,7 +20,7 @@ export default async function Detail(props: PageProps<"/c/[id]">) {
   const me = await currentUser();
   const c = id && (await getPost(me, id));
   if (!c) notFound();
-  const replies = await getReplies(c.id, me.admin);
+  const [replies, paused] = await Promise.all([getReplies(c.id, me.admin), pausedUntil(me)]);
   return (
     <Shell board={c.board} aboutBoard={c.board}>
       <div className="d-detail">
@@ -40,10 +42,10 @@ export default async function Detail(props: PageProps<"/c/[id]">) {
           <h2 id="tl-h" className="d-ph2">Status</h2>
           <StatusHistory c={c} />
         </section>
-        {!c.hidden && <ReplyForm cid={c.id} official={me.admin} />}
+        {!c.hidden && (paused ? <Paused until={paused} /> : <ReplyForm cid={c.id} official={me.admin} />)}
         <section id="replies" aria-labelledby="rp-h">
           <h2 id="rp-h" className="d-ph2">{plural(c.replyCount, "reply", "replies")}</h2>
-          {replies.length ? <Thread replies={replies} cid={c.id} admin={me.admin} closed={c.hidden} /> : <p className="d-muted">No replies yet.</p>}
+          {replies.length ? <Thread replies={replies} cid={c.id} admin={me.admin} closed={c.hidden} paused={paused !== null} /> : <p className="d-muted">No replies yet.</p>}
         </section>
       </div>
     </Shell>
