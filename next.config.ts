@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   poweredByHeader: false,
-  rewrites: async () => ({ beforeFiles: [{ source: "/", destination: "/d" }], afterFiles: [], fallback: [] }), // the landing page
+  redirects: async () => [{ source: "/d/:path*", destination: "/:path*", permanent: true }], // every address began with /d until 2026-12-31
   headers: async () => [{ source: "/:path*", headers: HEADERS }],
   partialPrefetching: true,
   turbopack: {

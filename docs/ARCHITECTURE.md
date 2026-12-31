@@ -9,7 +9,7 @@ Built and tested 2026-12-24. This describes the code as it is. ❓ marks what st
 | Language | TypeScript, Node 24 | Our own PBKDF2 at 600,000 rounds takes about 0.4 s. In Python it would take minutes (see `FINDINGS.md`). |
 | App | Next.js 16 (App Router, server actions) | one codebase for pages and server |
 | Database | PostgreSQL 18 on `noah`, Drizzle ORM | real SQL for the "dump the database" demo; Drizzle has no crypto of its own |
-| Look | design D: monochrome, Tailwind 4 and `src/app/d/d.css` | |
+| Look | design D: monochrome, Tailwind 4 and `src/app/(site)/d.css` | |
 | Tests | Vitest, PGlite | PGlite is Postgres in memory, so tests never touch the real database |
 
 **No ready-made crypto.** ESLint fails on `node:crypto`, `crypto.subtle` and every common crypto or auth library
@@ -110,9 +110,10 @@ Goal: nobody can find out who wrote a post, not even us with every key.
 
 ## 8. Before real students use it
 
-Going live is planned for the semester break, after the demo and finals. Set up on 2026-12-31, but nothing is deployed yet:
-the Vercel project with its four settings, the empty Neon database with its tables, `ttc.indevoria.com`, and Resend for that domain.
-The live settings are in `.env.live` on Rafi's PC; `.env.local` stays on the test database. The plan and what is left:
+**Live since 2026-12-31** at https://ttc.indevoria.com, for the group's own testing first. Vercel project `try-to-complaint` (Node 24, functions
+in `sin1`), Neon in Singapore, Resend for the codes. The live settings are in Vercel and in `.env.live` on Rafi's PC; `.env.local` stays on
+the test database. It is deployed by hand from a clean copy of `main` with the Vercel CLI: pushing or merging changes nothing on the live site.
+A change to the tables has to be run on Neon before the code that needs it goes live. The plan and what is left before students are invited:
 
 - **Site** on Vercel and **database** on Neon, both in Singapore. **Domain** on Cloudflare, a subdomain set to "DNS only". **Email codes** through
   Resend, or Cloudflare Email Sending if its paid plan is there anyway.

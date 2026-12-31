@@ -60,3 +60,4 @@ One fact per row. Check here before testing or researching something again.
 | 54 | All six table scripts run on an empty database inside a single transaction and leave 13 tables. | probe (PGlite, in memory) | our code | 2026-12-31 |
 | 55 | A code worked out from a key, the account, the address and the time needs no table and can't leak from the database. The cost: asking again within the same 10 minutes sends the same code, and a used one still fits until its time is up, when there is nothing left for it to confirm. | probe (tests) + live (browser, in-memory database) | our code | 2026-12-31 |
 | 56 | Emailed codes close the "no email is confirmed" part of row 38. The `name+2@` part is still open. | probe | our code | 2026-12-31 |
+| 57 | The live site answers from Singapore (`sin1`): about 0.25 s per request from Dhaka once warm, about 3 s for the very first one, which also made the keys. | live | Vercel, Neon | 2026-12-31 |

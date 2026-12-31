@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* The site's styles are in src/app/d/d.css, scoped under .dir-d. */
+/* The site's styles are in src/app/(site)/d.css, scoped under .dir-d. */
 body {
   font-family: system-ui, sans-serif;
 }

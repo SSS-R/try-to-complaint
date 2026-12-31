@@ -1,0 +1,48 @@
+"use client";
+import { useActionState, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { signInFirst, signInSecond, signOut, type SignInState } from "../account-actions";
+import { Field } from "../_components/field";
+import { Submit, Swap, useErrors } from "../_components/motion";
+
+export function PasswordForm() {
+  const [s, action, pending] = useActionState<SignInState, FormData>(signInFirst, { username: "" });
+  const form = useRef<HTMLFormElement>(null);
+  useErrors(form, s, Boolean(s.error));
+  return (
+    <div className="d-section">
+      <h1 className="d-title-h1">Sign in</h1>
+      <form ref={form} action={action} className="d-form" noValidate>
+        <Field label="Username" name="username" defaultValue={s.username} autoComplete="username" autoCapitalize="none" spellCheck={false} />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" />
+        <p role="alert" className="d-err">{s.error}</p>
+        <Submit pending={pending} busy="Checking">Continue</Submit>
+      </form>
+      <p className="d-note">New here? <Link href="/sign-up" className="d-link">Create an account</Link></p>
+    </div>
+  );
+}
+
+export function CodeForm() {
+  const [s, action, pending] = useActionState<{ error?: string }, FormData>(signInSecond, {});
+  const [recovery, setRecovery] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { form.current?.querySelector("input")?.focus(); }, [recovery, s]);
+  useErrors(form, s, Boolean(s.error));
+  return (
+    <div className="d-section">
+      <h1 className="d-title-h1"><Swap text={recovery ? "Use a recovery code" : "Enter your code"} /></h1>
+      <form ref={form} action={action} className="d-form" noValidate>
+        {recovery
+          ? <Field key="r" label="Recovery code" name="code" autoComplete="off" maxLength={14} help="Each one works once." />
+          : <Field key="a" label="Authenticator code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} help="The 6 digits in your authenticator app." />}
+        <p role="alert" className="d-err">{s.error}</p>
+        <Submit pending={pending} busy="Checking">Sign in</Submit>
+      </form>
+      <div className="d-row">
+        <button type="button" className="d-link" onClick={() => setRecovery(!recovery)}>{recovery ? "Use the authenticator app" : "Use a recovery code"}</button>
+        <form action={signOut}><button className="d-link">Start again</button></form>
+      </div>
+    </div>
+  );
+}

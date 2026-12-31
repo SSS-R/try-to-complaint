@@ -38,7 +38,7 @@ Type these in a terminal, one at a time.
    ```
    npm run dev
    ```
-6. Open http://localhost:3000/d. Press `Ctrl+C` in the terminal to stop it.
+6. Open http://localhost:3000. Press `Ctrl+C` in the terminal to stop it.
 
 ## Sign in
 
@@ -46,7 +46,7 @@ Signing in takes two steps: a password, then a 6-digit code from your authentica
 
 ### Your own account (best for everyday use)
 
-1. Open http://localhost:3000/d/sign-up and fill in the form. The email must end in `@g.bracu.ac.bd`.
+1. Open http://localhost:3000/sign-up and fill in the form. The email must end in `@g.bracu.ac.bd`.
 2. Type the code sent to your email. Without a `RESEND_API_KEY` in `.env.local` no email goes out: the code is printed in the terminal
    where `npm run dev` is running. You don't need the key.
 3. Scan the QR code with your authenticator app and type the code it shows.

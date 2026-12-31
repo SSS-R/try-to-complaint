@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Anonymous complaints for BRACU students, sealed with asymmetric encryption.",
 };
 
-// Fonts and theme are in src/app/d/layout.tsx.
+// Fonts and theme are in src/app/(site)/layout.tsx.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
