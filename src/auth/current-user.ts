@@ -27,7 +27,7 @@ export type Viewer = Reader & { sessionId: number };
 // Whoever is signed in. Everyone else is sent to the sign-in page, whatever page or action asked.
 export const currentUser = cache(async (): Promise<Viewer> => {
   const s = await currentSession();
-  if (s?.stage !== "full") redirect("/d/sign-in");
+  if (s?.stage !== "full") redirect("/sign-in");
   return { id: s.user.id, admin: s.user.role === "admin", author: authorKey(s.author), sessionId: s.id };
 });
 
