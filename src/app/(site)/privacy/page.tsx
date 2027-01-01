@@ -18,7 +18,7 @@ export default function Privacy() {
         <ul>
           <li><strong>Other students</strong> see none of it.</li>
           <li><strong>Admins</strong> see your username, role, the day you joined and whether the account is disabled. They don&apos;t see your email, phone, department or what you posted.</li>
-          <li><strong>The server</strong> holds the keys to your details, so it can show them on your profile. It holds no key that links you to a post.</li>
+          <li><strong>The server</strong> can read your details, so it can show them on your profile. While you&apos;re signed in, it also recognises the complaints you wrote.</li>
         </ul>
         <p><Link href="/anonymity" className="d-link">How anonymity works<Go /></Link></p>
       </section>

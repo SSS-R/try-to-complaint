@@ -17,7 +17,6 @@ const track = ({ status, timeline }: Complaint) => ({ status, timeline: timeline
 const LOUD = sample("c1247"), DONE = sample("c1231");
 
 const FACTS = [
-  ["Your name stays off it", "A complaint is saved without a username."],
   ["Your details are encrypted", "So is everything you write."],
   ["Changes get noticed", "If someone edits a complaint behind the site's back, its text is withheld."],
   ["Sign-in takes two steps", "A stolen password alone isn't enough."],
@@ -74,9 +73,9 @@ export default function Landing() {
           <section className="d-wrap" aria-labelledby="anon-h">
             <div className="d-lsec">
               <div className="d-lsec-copy">
-                <h2 id="anon-h" className="d-big">We can&apos;t look you up either</h2>
-                <p className="d-lead">Not even the site&apos;s own keys can tell who wrote a complaint.</p>
-                <div><Link href="/anonymity" className="d-link">What it can&apos;t hide<Go /></Link></div>
+                <h2 id="anon-h" className="d-big">No name on your complaint</h2>
+                <p className="d-lead">Other students and admins see the complaint, not who wrote it.</p>
+                <div><Link href="/anonymity" className="d-link">How anonymity works<Go /></Link></div>
               </div>
               <dl className="d-facts">{FACTS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
             </div>

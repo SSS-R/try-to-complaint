@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Try To Complaint",
-  description: "Anonymous complaints for BRACU students, sealed with asymmetric encryption.",
+  description: "Anonymous complaints for BRACU students.",
 };
 
 // Fonts and theme are in src/app/(site)/layout.tsx.
